@@ -1,6 +1,11 @@
 package com.itl.kglab.noteEncryptorManager
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowWidthSizeClass
 import com.itl.kglab.noteEncryptorManager.tools.SettingInputRegex
+import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutConfig
+import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutMode
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.data.SettingScreenInfo
 import com.itl.kglab.noteEncryptorManager.viewmodel.detail.DetailScreenUiState
 import com.itl.kglab.noteEncryptorManager.viewmodel.editor.EditorNoteInfoData
@@ -99,5 +104,34 @@ class UiStateAndRegexUnitTest {
                 isSystemBiometricReady = true
             ).isBiometricEffective
         )
+    }
+
+    @Test
+    fun adaptiveLayoutConfig_mapsWindowWidthSizeClassesToV2Spec() {
+        val compact = AdaptiveLayoutConfig.fromWidthSizeClass(WindowWidthSizeClass.COMPACT)
+        assertEquals(AdaptiveLayoutMode.Compact, compact.mode)
+        assertEquals(16.dp, compact.horizontalPadding)
+        assertFalse(compact.useListDetailTwoPane)
+        assertFalse(compact.useModalDialogForSecondaryScreens)
+        assertFalse(compact.useTwoPaneConverter)
+        assertEquals(Dp.Unspecified, compact.dialogMaxWidth)
+
+        val medium = AdaptiveLayoutConfig.fromWidthSizeClass(WindowWidthSizeClass.MEDIUM)
+        assertEquals(AdaptiveLayoutMode.Medium, medium.mode)
+        assertEquals(24.dp, medium.horizontalPadding)
+        assertFalse(medium.useListDetailTwoPane)
+        assertTrue(medium.useModalDialogForSecondaryScreens)
+        assertTrue(medium.useTwoPaneConverter)
+        assertEquals(560.dp, medium.dialogMaxWidth)
+        assertEquals(560.dp, medium.settingDialogMaxWidth)
+
+        val expanded = AdaptiveLayoutConfig.fromWidthSizeClass(WindowWidthSizeClass.EXPANDED)
+        assertEquals(AdaptiveLayoutMode.Expanded, expanded.mode)
+        assertEquals(32.dp, expanded.horizontalPadding)
+        assertTrue(expanded.useListDetailTwoPane)
+        assertTrue(expanded.useModalDialogForSecondaryScreens)
+        assertTrue(expanded.useTwoPaneConverter)
+        assertEquals(600.dp, expanded.dialogMaxWidth)
+        assertEquals(560.dp, expanded.settingDialogMaxWidth)
     }
 }
