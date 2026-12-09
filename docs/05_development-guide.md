@@ -75,7 +75,42 @@
 
 ---
 
-## 6. Antigravity CLI（`agy`）專案協作與安全規範
+## 6. 版控流程（GitHub Flow）
+
+本專案採用 **GitHub Flow** 作為版本控制工作流程：
+
+1. **保持 `main` 隨時可建置與釋出**：`main` 分支為唯一長期穩定主線，不直接於 `main` 進行功能開發或重構提交（除非使用者明確指定）。
+2. **從 `main` 建立短生命週期主題分支**：開始每一項任務前，先從最新 `main` 切出語意明確的分支：
+   * `feat/<主題>`：新功能開發（例如 `feat/ui-ux-redesign`）
+   * `fix/<主題>`：錯誤修正（例如 `fix/biometric-relock`）
+   * `refactor/<主題>`：程式重構（例如 `refactor/single-activity`）
+   * `docs/<主題>`：文件更新（例如 `docs/update-ui-spec`）
+3. **小步提交與清楚的 Commit Message**：遵循 Conventional Commits 風格（如 `feat:`、`fix:`、`refactor:`、`docs:`、`test:`），每個 Commit 聚焦單一目的。
+4. **驗證後透過 Pull Request 合併**：合併回 `main` 前，須確認 `./gradlew assembleDebug`、`./gradlew testDebugUnitTest` 與 `./gradlew lintDebug` 全數通過；完成 Code Review 與合併後刪除已合併的主題分支。
+
+---
+
+## 7. 軟體設計原則（KISS / SOLID）
+
+撰寫與重構程式碼時，須嚴格遵守以下軟體設計原則，並落實於本專案之 Android / Jetpack Compose 架構：
+
+* **KISS（Keep It Simple, Stupid）**：
+  * 優先選用直覺、易讀、低複雜度的實作方式，避免過度設計（Over-engineering）、不必要的設計模式堆疊或過早抽象。
+  * 若單純函式或不可變 `data class` 即可清楚表達邏輯，不為抽象而額外建立多層包裝。
+* **單一職責原則（SRP, Single Responsibility Principle）**：
+  * UI（Composable）僅負責狀態呈現與事件回呼；ViewModel 負責畫面狀態與協程調度；Repository 負責資料來源整合與欄位加解密；工具類別（`HashTools`、`CryptographicUtility`）專注純運算與安全原語。
+* **開放封閉原則（OCP, Open/Closed Principle）**：
+  * 透過介面、密封類別（`sealed class` / `sealed interface`）、不可變設定模型與可組合元件插槽（Slot API）擴充新功能，降低修改既有穩定邏輯的風險。
+* **里氏替換原則（LSP, Liskov Substitution Principle）**：
+  * 實作類別與測試替身（Fake / Stub）必須完整遵守父介面之契約與前後置條件，不出現意外例外或破壞語意的行為差異。
+* **介面隔離原則（ISP, Interface Segregation Principle）**：
+  * 介面與 Composable 參數應保持精簡聚焦，僅傳遞該元件實際需要的欄位與回呼函式，避免將整個 `ViewModel` 或過大的狀態物件直接滲透到最底層 UI 元件。
+* **依賴反轉原則（DIP, Dependency Inversion Principle）**：
+  * 高層模組（ViewModel、UseCase）應依賴抽象介面（例如 `MainRepositoryInterface`、`CoroutineDispatcher`）並透過 Hilt 依賴注入，避免直接相依於具體資料庫或系統實作，以維持高度可測試性。
+
+---
+
+## 8. Antigravity CLI（`agy`）專案協作與安全規範
 
 本專案已完成 Antigravity CLI 初始化，相關檔案如下：
 

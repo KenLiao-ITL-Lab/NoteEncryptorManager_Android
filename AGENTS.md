@@ -31,10 +31,22 @@ All main source code lives under `app/src/main/java/com/itl/kglab/noteEncryptorM
 
 ## Coding & Domain Guidelines
 
-1. **Cryptography & Auth Safety**: Treat `tools/CryptographicUtility.kt`, `tools/HashTools.kt`, `manager/BiometricPromptManager.kt`, and `android:allowBackup="false"` in `AndroidManifest.xml` as security-critical. Do not weaken encryption parameters, disable biometric checks, or log plaintext note contents/keys.
-2. **Room Database Changes**: Whenever modifying Room entities or `AppDatabase`, increment the database version, provide proper migrations, and preserve `exportSchema = true` schemas under `app/schemas/`.
-3. **Dependencies**: Add or update dependencies in `gradle/libs.versions.toml` instead of hardcoding versions in `app/build.gradle.kts`.
-4. **Testing**: Prefer adding JUnit tests under `app/src/test/` for repository, ViewModel, regex, and utility changes, and run `./gradlew testDebugUnitTest` to verify.
+1. **Git Workflow (GitHub Flow)**:
+   - 嚴格遵循 **GitHub Flow**：`main` 分支應隨時保持可建置與測試通過的穩定狀態，除使用者明確指示外，不直接於 `main` 進行功能開發或重構提交。
+   - 開始新任務前，先從 `main` 建立語意清楚的主題分支（`feat/<topic>`、`fix/<topic>`、`refactor/<topic>`、`docs/<topic>`）。
+   - 每個 Commit 保持聚焦且通過 `./gradlew assembleDebug`、`./gradlew testDebugUnitTest` 與 `./gradlew lintDebug` 驗證；推送（`git push`）與發起 PR／合併前須經使用者確認。
+2. **Software Design Principles (KISS & SOLID)**:
+   - **KISS（Keep It Simple, Stupid）**：優先採用簡潔、直覺、低複雜度的設計，避免過度設計與過早抽象。
+   - **SOLID**：
+     - **單一職責（SRP）**：每個類別、ViewModel、Composable 與工具函式僅承擔單一明確職責，避免將資料存取、業務邏輯與 UI 繪製混雜。
+     - **開放封閉（OCP）**：透過介面、不可變組態與可組合元件擴充新行為，而非反覆修改既有核心流程。
+     - **里氏替換（LSP）**：所有實作與測試替身（Fake）須完整遵守介面契約與預期行為。
+     - **介面隔離（ISP）**：介面與 Composable 參數保持精簡，只傳遞元件真正需要的狀態與回呼，避免肥大介面或傳入整個 ViewModel 至純 UI 子元件。
+     - **依賴反轉（DIP）**：高層模組（ViewModel、UI）依賴抽象介面（如 `MainRepositoryInterface`、`CoroutineDispatcher`）並由 Hilt 注入。
+3. **Cryptography & Auth Safety**: Treat `tools/CryptographicUtility.kt`, `tools/HashTools.kt`, `manager/BiometricPromptManager.kt`, and `android:allowBackup="false"` in `AndroidManifest.xml` as security-critical. Do not weaken encryption parameters, disable biometric checks, or log plaintext note contents/keys.
+4. **Room Database Changes**: Whenever modifying Room entities or `AppDatabase`, increment the database version, provide proper migrations, and preserve `exportSchema = true` schemas under `app/schemas/`.
+5. **Dependencies**: Add or update dependencies in `gradle/libs.versions.toml` instead of hardcoding versions in `app/build.gradle.kts`.
+6. **Testing**: Prefer adding JUnit tests under `app/src/test/` for repository, ViewModel, regex, and utility changes, and run `./gradlew testDebugUnitTest` to verify.
 
 ## Security & Sensitive Resource Rules
 
