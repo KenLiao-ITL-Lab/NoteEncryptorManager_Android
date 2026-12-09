@@ -34,15 +34,16 @@
 
 ## 專案文件導覽
 
-完整架構、功能、資料安全與維護指南請參閱 [docs/README.md](./docs/README.md)：
+完整架構、功能、資料安全與維護指南請參閱 [docs/01_README.md](./docs/01_README.md)：
 
-* [系統架構與模組設計](./docs/architecture.md)
-* [核心功能與畫面流程](./docs/features-and-screens.md)
-* [資料結構與安全設計](./docs/data-and-security.md)
-* [開發與維護指南](./docs/development-guide.md)
-* [系統身份辨識提醒功能規格](./docs/biometric-reminder-spec.md)
-* [SDK 37 與 AGP 9.5.2 升級盤點清單](./docs/sdk37-agp952-upgrade-checklist.md)
-* [UI 與 ViewModel 健檢問題清單](./docs/ui-viewmodel-review.md)
+* [01 - 專案文件總覽](./docs/01_README.md)
+* [02 - 系統架構與模組設計](./docs/02_architecture.md)
+* [03 - 核心功能與畫面流程](./docs/03_features-and-screens.md)
+* [04 - 資料結構與安全設計](./docs/04_data-and-security.md)
+* [05 - 開發與維護指南](./docs/05_development-guide.md)
+* [06 - 系統身份辨識提醒功能規格](./docs/06_biometric-reminder-spec.md)
+* [07 - 平板與大螢幕自適應 UI 規劃規格](./docs/07_tablet-adaptive-ui-spec.md)
+* [08 - UI 與 ViewModel 健檢問題清單](./docs/08_ui-viewmodel-review.md)
 * [Antigravity 專案指引](./AGENTS.md)
 
 ## 授權條款
