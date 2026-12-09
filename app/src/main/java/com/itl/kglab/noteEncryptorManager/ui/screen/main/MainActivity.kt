@@ -35,6 +35,7 @@ import com.itl.kglab.noteEncryptorManager.ui.screen.main.route.MainAdaptiveNavig
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.route.MainBottomNavigationItem
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.route.MainRoute
 import com.itl.kglab.noteEncryptorManager.ui.theme.NoteEncryptorManagerTheme
+import com.itl.kglab.noteEncryptorManager.viewmodel.detail.DetailViewModel
 import com.itl.kglab.noteEncryptorManager.viewmodel.main.MainViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -43,6 +44,7 @@ import kotlinx.coroutines.launch
 class MainActivity : FragmentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
+    private val detailViewModel: DetailViewModel by viewModels()
 
     private val bioAuthManager by lazy {
         BiometricPromptManager(this)
@@ -59,11 +61,13 @@ class MainActivity : FragmentActivity() {
                 val snackbarHostState = remember { SnackbarHostState() }
                 val coroutineScope = rememberCoroutineScope()
                 var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
+                var isSinglePaneDetailActive by remember { mutableStateOf(false) }
 
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDestination = navBackStackEntry?.destination
                 val isSettingFullScreen =
                     currentDestination?.hasRoute<MainBottomNavigationItem.Setting>() == true
+                val hideMainChrome = isSettingFullScreen || isSinglePaneDetailActive
 
                 // 視窗尺寸動態切換時，自動在手機設定子頁與平板設定 Modal Dialog 間無縫轉換
                 LaunchedEffect(adaptiveConfig.useModalDialogForSecondaryScreens) {
@@ -97,19 +101,19 @@ class MainActivity : FragmentActivity() {
                 }
 
                 val topBarTitle = when {
-                    currentDestination?.hasRoute<MainBottomNavigationItem.Converter>() == true ->
-                        stringResource(id = R.string.bottom_nav_item_converter)
+                    currentDestination?.hasRoute<MainBottomNavigationItem.NoteList>() == true ->
+                        stringResource(id = R.string.bottom_nav_item_list)
                     else -> stringResource(id = R.string.app_name)
                 }
 
                 MainAdaptiveNavigationScaffold(
                     navController = navController,
-                    showNavigationBar = !isSettingFullScreen
+                    showNavigationBar = !hideMainChrome
                 ) {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         topBar = {
-                            if (!isSettingFullScreen) {
+                            if (!hideMainChrome) {
                                 TopAppBar(
                                     title = { Text(text = topBarTitle) },
                                     actions = {
@@ -134,8 +138,12 @@ class MainActivity : FragmentActivity() {
                                 .padding(innerPadding),
                             adaptiveConfig = adaptiveConfig,
                             viewModel = mainViewModel,
+                            detailViewModel = detailViewModel,
                             bioAuthManager = bioAuthManager,
                             showSettingsDialog = showSettingsDialog,
+                            onSinglePaneDetailActiveChange = { active ->
+                                isSinglePaneDetailActive = active
+                            },
                             onOpenSettings = ::openSettings,
                             onDismissSettingsDialog = { showSettingsDialog = false },
                             onShowSnackbar = ::showSnackbar

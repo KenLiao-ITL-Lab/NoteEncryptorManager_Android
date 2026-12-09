@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.itl.kglab.noteEncryptorManager.data.db.NoteInfoColumn
 import com.itl.kglab.noteEncryptorManager.data.db.updateInfo.InfoSettingUpdate
 import com.itl.kglab.noteEncryptorManager.repository.MainRepositoryInterface
+import com.itl.kglab.noteEncryptorManager.tools.HashAlgorithmType
 import com.itl.kglab.noteEncryptorManager.tools.HashTools
 import com.itl.kglab.noteEncryptorManager.tools.SettingInputRegex
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,13 +36,20 @@ class DetailViewModel @Inject constructor(
     var isAppBiometricEnabled by mutableStateOf(false)
         private set
 
+    var currentAlgorithmName by mutableStateOf(HashAlgorithmType.Sha256.algorithmName)
+        private set
+
     init {
         refreshBiometricSetting()
     }
 
     fun refreshBiometricSetting() {
         viewModelScope.launch {
-            isAppBiometricEnabled = repository.getSettingInfo().first().isBiometricEnabled
+            val info = repository.getSettingInfo().first()
+            isAppBiometricEnabled = info.isBiometricEnabled
+            currentAlgorithmName = info.algorithmName.ifBlank {
+                HashAlgorithmType.Sha256.algorithmName
+            }
         }
     }
 
@@ -67,6 +75,21 @@ class DetailViewModel @Inject constructor(
         if (loadedNoteId == id) return
         loadedNoteId = id
         getNoteInfoById(id)
+    }
+
+    fun loadNoteForce(id: Long) {
+        loadedNoteId = id
+        refreshBiometricSetting()
+        getNoteInfoById(id)
+    }
+
+    /**
+     * 立即清空記憶體中已解密的筆記與取樣資料，供密語筆記鎖定、進入背景或刪除時呼叫。
+     */
+    fun clearLoadedNote() {
+        loadedNoteId = null
+        noteInfoState = NoteInfoTableData()
+        settingState = SampleSettingData()
     }
 
     fun getNoteInfoById(id: Long) {

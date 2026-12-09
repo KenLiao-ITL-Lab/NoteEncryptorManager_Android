@@ -33,8 +33,10 @@
     <string name="screen_converter_output_supporting_desc">長按或點擊右上角可複製</string>
 
     <!-- Note List Screen -->
-    <string name="screen_list_empty_list_desc">尚未儲存Note資料</string>
-    <string name="screen_list_biometric_disabled_hint">尚未設定或開啟身份辨識</string>
+    <string name="screen_list_empty_list_desc">尚未儲存密語筆記，請先前往「轉換」輸入文字產生混淆密語後儲存</string>
+    <string name="screen_list_go_converter_button">前往轉換建立密語</string>
+    <string name="screen_list_biometric_disabled_hint">尚未設定或開啟身份辨識，點擊前往設定</string>
+    <string name="screen_list_add_note">前往轉換建立密語</string>
 
     <!-- Setting Screen -->
     <string name="screen_setting_algorithm_menu_label">雜湊演算法</string>
@@ -60,15 +62,25 @@
 
     <!-- Detail Screen -->
     <string name="title_activity_detail">DetailActivity</string>
-    <string name="screen_detail_input">輸入</string>
-    <string name="screen_detail_converter_section">轉換器</string>
-    <string name="screen_detail_input_supporting">請輸入密文內容</string>
-    <string name="screen_detail_sample_section">取樣設定</string>
+    <string name="screen_detail_empty_title">尚未選擇密語筆記</string>
+    <string name="screen_detail_empty_desc">請從左側清單選擇一筆已儲存的密語筆記，或切換至「轉換」產生新的混淆密語</string>
+    <string name="screen_detail_locked_desc">此筆記已受身份辨識保護，通過驗證後即可檢視與取樣</string>
+    <string name="screen_detail_unlock_button">重新驗證</string>
+    <string name="screen_detail_note_placeholder">尚無備註內容</string>
+    <string name="screen_detail_input">原文輸入</string>
+    <string name="screen_detail_converter_section">原文與雜湊轉換</string>
+    <string name="screen_detail_input_supporting">修改原文後可重新計算雜湊</string>
+    <string name="screen_detail_sample_section">取樣結果與設定</string>
+    <string name="screen_detail_sample_result_label">取樣結果</string>
+    <string name="screen_detail_sample_result_placeholder">尚未產生取樣結果</string>
+    <string name="screen_detail_sample_need_hash_hint">尚未產生雜湊結果，請先於下方展開「原文與雜湊轉換」計算</string>
     <string name="screen_detail_sample_button">取樣</string>
     <string name="screen_detail_sample_index_label">取樣起始</string>
     <string name="screen_detail_sample_index_supporting">請輸入 0 ~ 99 整數</string>
     <string name="screen_detail_sample_size_label">取樣長度</string>
     <string name="screen_detail_sample_size_supporting">請輸入 1 ~ 99 整數（空白或 0 預設 8）</string>
+    <string name="screen_detail_expand_converter">展開原文與雜湊轉換</string>
+    <string name="screen_detail_collapse_converter">收合原文與雜湊轉換</string>
 
     <!-- Dialogs & Biometric -->
     <string name="dialog_delete_confirm_title">確定要刪除？</string>

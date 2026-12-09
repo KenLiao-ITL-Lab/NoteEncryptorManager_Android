@@ -78,7 +78,7 @@ fun MainAdaptiveNavigationScaffold(
 @Composable
 fun BottomNavigationPreview() {
     NavigationBar {
-        val currentRoute = "List"
+        val currentRoute = "Converter"
         MainBottomNavigationItem.getItemList().forEach { item ->
             NavigationBarItem(
                 selected = item.route == currentRoute,

@@ -2,22 +2,22 @@
 
 本文件定義 **NoteEncryptorManager（密語訊息筆記簿）** 全面重整後的手機與平板統一 UI/UX 規格、單一 Activity 架構、Material 3 Adaptive 自適應版面、雙窗格生物辨識保護邊界，以及視覺與回饋系統設計，作為後續分階段實作與驗收之單一依據。
 
-> 規格版本：v2.0（設計已定案，待實作）｜建立日期：2026-11-26｜最後更新：2026-12-09
+> 規格版本：v2.1（產品核心邏輯校正定案，M1～M3 進行中）｜建立日期：2026-11-26｜最後更新：2026-12-09
 
 ---
 
 ## 1. 設計目標與核心決策
 
 ### 1.1 改版目標
-1. **手機與平板統一體驗**：以單一資訊架構、設計語言與操作動線覆蓋手機、折疊機與平板，並完整符合 Android 17（`targetSdk = 37`）對大螢幕強制支援任意縮放與旋轉的平台行為。
-2. **聚焦高頻操作**：以「筆記瀏覽與取樣」作為核心首頁，讓取樣結果與一鍵複製成為視覺焦點，降低日常操作點擊數與捲動距離。
+1. **堅守核心產品定位（先混淆、再儲存管理）**：本 App 的核心目的是讓使用者輸入自己的字串／原文，透過指定雜湊演算法混淆成密碼或密語，再以筆記形式儲存管理與取樣；**不提供建立無密語之空白純筆記流程**。
+2. **手機與平板統一體驗**：以單一資訊架構、設計語言與操作動線覆蓋手機、折疊機與平板，並完整符合 Android 17（`targetSdk = 37`）對大螢幕強制支援任意縮放與旋轉的平台行為。
 3. **嚴守 KISS 與 SOLID 設計原則**：依 [05_development-guide.md](./05_development-guide.md) 規範，維持單一職責（純 UI Composable、ViewModel 狀態、Repository 資料存取清晰分離）、介面隔離（僅傳遞元件所需狀態與回呼）與簡潔可測試架構。
 
 ### 1.2 已定案之核心架構決策
 * **單一 Activity 架構**：整合至 `MainActivity`（保留繼承 `FragmentActivity` 以支援 `BiometricPrompt`），取代現行獨立的 `DetailActivity` 與 `EditorActivity`。
-* **精簡主導覽（2 大分頁＋獨立設定入口）**：主導覽僅保留 **「筆記（預設首頁）」** 與 **「轉換（第二主分頁）」**；低頻的 **「設定」** 移至頂部 `TopAppBar` 右上角（平板側邊 `NavigationRail` 亦可快速開啟）。
+* **精簡主導覽（2 大分頁＋獨立設定入口）**：主導覽維持 **「轉換（預設首頁）」** 與 **「筆記（第二主分頁）」**；低頻的 **「設定」** 移至頂部 `TopAppBar` 右上角，不占用常駐分頁。
+* **單一密語建立源頭**：新筆記一律於「轉換」頁輸入原文並產生混淆亂碼後，點擊「另存為筆記」建立；「筆記」清單空狀態按鈕與右下角 FAB 皆直接引導切回「轉換」頁。
 * **視窗斷點驅動（`WindowWidthSizeClass`）**：不硬判裝置類型，一律依 `currentWindowAdaptiveInfo()` 動態切換單窗格／雙窗格與全螢幕／Modal Dialog 容器。
-* **雙路徑新增筆記**：同時支援「筆記首頁 FAB（＋新增筆記）」與「轉換頁另存為筆記（自動帶入原文與雜湊）」。
 
 ---
 
@@ -35,16 +35,15 @@
 
 ```mermaid
 flowchart TD
-    Main["MainActivity (FragmentActivity)\nNavigationSuiteScaffold"] --> NotesTab["主分頁 1（預設首頁）：筆記"]
-    Main --> ConvertTab["主分頁 2：轉換"]
-    Main --> SettingEntry["TopAppBar / Rail 設定入口"]
+    Main["MainActivity (FragmentActivity)\nNavigationSuiteScaffold"] --> ConvertTab["主分頁 1（預設首頁）：轉換"]
+    Main --> NotesTab["主分頁 2：筆記"]
+    Main --> SettingEntry["TopAppBar 設定入口"]
 
+    ConvertTab --> SaveAsNote["產生混淆密語後：另存為筆記"]
     NotesTab --> ListDetail["ListDetailPaneScaffold\n手機：單窗格切頁｜平板 Expanded：左清單＋右詳細並排"]
-    NotesTab --> FabCreate["FAB（＋新增筆記）"]
-    ConvertTab --> SaveAsNote["另存為筆記（帶入原文＋雜湊）"]
+    NotesTab -- "空狀態按鈕 / FAB 引導" --> ConvertTab
 
-    FabCreate --> EditorContainer["新增／編輯表單\n手機：全螢幕子頁｜平板：Modal Dialog"]
-    SaveAsNote --> EditorContainer
+    SaveAsNote --> EditorContainer["新增／編輯表單\n手機：全螢幕子頁｜平板：Modal Dialog"]
     ListDetail -- "編輯按鈕" --> EditorContainer
     SettingEntry --> SettingContainer["設定畫面\n手機：全螢幕子頁｜平板：Modal Dialog"]
 ```
@@ -53,18 +52,18 @@ flowchart TD
 
 ## 3. 各畫面詳細 UI/UX 規格
 
-### 3.1 筆記首頁與清單窗格（Notes List）
-* **頂部導覽列（`TopAppBar`）**：顯示標題「密語訊息筆記簿」（或「筆記」），右側配置設定圖示按鈕（點擊開啟設定子頁或設定 Dialog）。
+### 3.1 筆記清單窗格（Notes List）
+* **頂部導覽列（`TopAppBar`）**：轉換首頁顯示「密語訊息筆記簿」，筆記分頁顯示「筆記」，右側皆配置設定圖示按鈕（點擊開啟設定子頁或設定 Dialog）。
 * **未開啟身份辨識提示 Banner（調整原 [06_biometric-reminder-spec.md](./06_biometric-reminder-spec.md) 需求 3 位置）**：
-  * 當 `isBiometricEffective == false` 時，於清單**頂部**顯示柔和色彩的輕量橫幅（資訊圖示＋「尚未設定或開啟身份辨識」＋右側箭頭／動作引導）。
+  * 當 `isBiometricEffective == false` 時，於清單**頂部**顯示柔和色彩的輕量橫幅（資訊圖示＋「尚未設定或開啟身份辨識，點擊前往設定」＋右側箭頭引導）。
   * 點擊橫幅**直接開啟設定**（手機進入設定子頁、平板開啟設定 Dialog），開啟完成後自動隱藏。
 * **清單內容**：
   * 本階段**不新增搜尋或篩選列**，保持清單純淨專注。
   * 每筆卡片維持穩定 `key = { it.id }`，顯示鎖頭圖示（僅在 `note.isPrivate && isBiometricEffective` 時顯示）、單行標題、建立時間、最多兩行備註預覽，以及右上角選單（編輯／刪除）。
-  * **平板 Expanded 雙窗格**：目前於右側開啟之筆記卡片呈現選中高亮外框／背景（`secondaryContainer` 或 `primary` 邊框），清楚標示目前焦點。
-* **空狀態與 FAB**：
-  * 無筆記時顯示空狀態說明引導新增。
-  * 右下角提供 Material 3 `FloatingActionButton`（`＋` 新增筆記），直接開啟空白新增表單（不強制先經過轉換器）。
+  * **平板 Expanded 雙窗格**：目前於右側開啟之筆記卡片呈現選中高亮外框／背景（`secondaryContainer` 與 `primary` 邊框），清楚標示目前焦點。
+* **空狀態與 FAB 引導**：
+  * 無筆記時顯示空狀態說明，並提供「前往轉換建立密語」按鈕直接切回「轉換」首頁。
+  * 右下角提供快捷 `FloatingActionButton`（`＋`），點擊同樣直接切換回「轉換」首頁輸入原文產生混淆密語，**不直接建立空白純筆記**。
 
 ### 3.2 筆記詳細與取樣窗格（Note Detail）
 * **未選取空狀態（僅平板雙窗格）**：右側尚未選取任何筆記時，顯示圖示與引導文字（「請從左側選擇一筆筆記，或點擊新增建立密語筆記」）。
@@ -85,9 +84,8 @@ flowchart TD
 * **鍵盤與載入狀態**：內容區套用 `imePadding()`；進行轉換／取樣運算期間顯示 `LoadingDialog`。
 
 ### 3.3 新增／編輯筆記表單（Note Editor）
-* **雙路徑進入**：
-  * **從筆記首頁 FAB 新增**：`id = 0L`，原文與雜湊結果預設為空，允許使用者先建立標題與備註。
-  * **從轉換頁「另存為筆記」新增**：`id = 0L`，自動帶入轉換頁的原文與雜湊結果；儲存完成後清空轉換頁輸入與結果並以 `Snackbar` 提示。
+* **進入路徑**：
+  * **從轉換頁「另存為筆記」新增**（唯一新增來源）：須於轉換頁先輸入原文並計算出非空混淆亂碼後才啟用，`id = 0L`，自動帶入原文與雜湊結果；儲存完成後清空轉換頁輸入與結果並以 `Snackbar` 提示。
   * **從清單選單或詳細頁編輯**：載入既有筆記（保留原始 `timeDesc` 及既有的原文、雜湊與取樣設定），以 `NoteInfoUpdate` 執行局部更新。
 * **容器與排版**：
   * **手機（Compact）**：全螢幕子頁面，頂部 `TopAppBar` 含返回按鈕與 Filled／Text「儲存」動作。
@@ -216,10 +214,10 @@ stateDiagram-v2
 
 ## 8. 驗收標準清單（Acceptance Criteria）
 
-* **AC-1（資訊架構與自適應導覽）**：預設開啟為「筆記」首頁，僅有「筆記／轉換」兩主分頁與頂部設定入口；手機顯示底部 `NavigationBar`，平板（`≥ 600dp`）自動切換左側 `NavigationRail`，選中狀態與旋轉皆正確維持。
+* **AC-1（資訊架構與自適應導覽）**：預設開啟為「轉換」首頁，僅有「轉換／筆記」兩主分頁與頂部設定入口；手機顯示底部 `NavigationBar`，平板（`≥ 600dp`）自動切換左側 `NavigationRail`，選中狀態與旋轉皆正確維持。
 * **AC-2（平板 List-Detail 雙窗格與手機切頁）**：平板（`≥ 840dp`）左側清單附選中高亮、右側即時顯示三段式詳細卡片；手機點擊清單滑入詳細頁，按返回鍵正確回到清單。
-* **AC-3（詳細頁優先順序與複製體驗）**：取樣結果與設定卡排於轉換卡之前；已有雜湊結果時轉換卡預設摺疊，無雜湊結果時自動展開；所有密文／取樣／備註卡皆具等寬或清晰樣式、一鍵複製按鈕與長按複製，複製後顯示 `Snackbar`。
-* **AC-4（雙路徑新增與雙容器表單）**：筆記首頁 FAB 與轉換頁「另存為筆記」皆可正確建立筆記；手機以全螢幕開啟編輯與設定，平板以置中 Modal Dialog 開啟且不打斷雙窗格狀態。
+* **AC-3（詳細頁優先順序與複製體驗）**：取樣結果與設定卡排於轉換卡之前；已有雜湊結果時轉換卡預設摺疊；所有密文／取樣／備註卡皆具等寬或清晰樣式、一鍵複製按鈕與長按複製，複製後顯示 `Snackbar`。
+* **AC-4（密語建立主軸與雙容器表單）**：新筆記一律由轉換頁產生非空混淆亂碼後點擊「另存為筆記」建立；筆記頁空狀態按鈕與 FAB 皆導回轉換頁（禁止建立空白純筆記）；手機以全螢幕開啟編輯與設定，平板以置中 Modal Dialog 開啟且不打斷雙窗格狀態。
 * **AC-5（設定即時儲存與演算法同步）**：設定頁切換 `SHA-256`／`SHA-512` 立即儲存並顯示 `Snackbar`，轉換頁頂部演算法徽章同步更新。
 * **AC-6（密語筆記安全邊界）**：點擊密語筆記瞬間清空舊內容並顯示鎖定佔位＋觸發 `BiometricPrompt`；驗證取消停留鎖定畫面並可按「重新驗證」；切離筆記分頁或 App 進背景（`ON_STOP`）後立即自動重新上鎖；系統取消身份辨識自動關閉與頂部 Banner 聯動正常。
 * **AC-7（API 37 大螢幕、軟鍵盤與測試回歸）**：於 API 37 手機／平板／分割視窗開啟手勢與三鍵導覽列並叫出軟鍵盤，確認輸入框與按鈕無遮擋；`assembleDebug`、`testDebugUnitTest`、`lintDebug` 與儀器測試全數通過。

@@ -15,7 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +37,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavHostController
@@ -35,15 +45,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.itl.kglab.noteEncryptorManager.R
 import com.itl.kglab.noteEncryptorManager.manager.BiometricPromptManager
+import com.itl.kglab.noteEncryptorManager.tools.SettingInputRegex
 import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutConfig
 import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutMode
 import com.itl.kglab.noteEncryptorManager.ui.data.PendingAuthAction
-import com.itl.kglab.noteEncryptorManager.ui.screen.detail.DetailActivity
+import com.itl.kglab.noteEncryptorManager.ui.dialog.LoadingDialog
+import com.itl.kglab.noteEncryptorManager.ui.screen.detail.NoteDetailContentPane
+import com.itl.kglab.noteEncryptorManager.ui.screen.detail.NoteDetailEmptyPane
+import com.itl.kglab.noteEncryptorManager.ui.screen.detail.NoteDetailLockedPane
+import com.itl.kglab.noteEncryptorManager.ui.screen.detail.SampleTableEvent
 import com.itl.kglab.noteEncryptorManager.ui.screen.editor.EditorActivity
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.ConverterScreen
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.NoteListScreen
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.SettingModalDialog
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.SettingScreen
+import com.itl.kglab.noteEncryptorManager.viewmodel.detail.DetailViewModel
+import com.itl.kglab.noteEncryptorManager.viewmodel.main.DetailSelectionState
 import com.itl.kglab.noteEncryptorManager.viewmodel.main.MainViewModel
 import kotlinx.coroutines.launch
 
@@ -51,19 +68,24 @@ import kotlinx.coroutines.launch
  * 關於 Type safety in Kotlin DSL and Navigation Compose 可參考下列文件：
  * - https://developer.android.com/guide/navigation/design/type-safety
  */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun MainRoute(
     modifier: Modifier = Modifier,
     navHostController: NavHostController,
     adaptiveConfig: AdaptiveLayoutConfig = AdaptiveLayoutConfig.fromMode(AdaptiveLayoutMode.Compact),
     viewModel: MainViewModel,
+    detailViewModel: DetailViewModel,
     bioAuthManager: BiometricPromptManager,
     showSettingsDialog: Boolean = false,
+    onSinglePaneDetailActiveChange: (Boolean) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onDismissSettingsDialog: () -> Unit = {},
     onShowSnackbar: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboard.current
+    val coroutineScope = rememberCoroutineScope()
 
     var showEnrollDialog by rememberSaveable { mutableStateOf(false) }
     var showSystemBiometricRemovedDialog by rememberSaveable { mutableStateOf(false) }
@@ -74,14 +96,37 @@ fun MainRoute(
         onResult = {}
     )
 
-    val editorLauncher = rememberLauncherForActivityResult(
+    val converterSaveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
         onResult = { result ->
             if (result.resultCode == Activity.RESULT_OK) {
                 viewModel.clear()
+                viewModel.getNoteInfoList()
             }
         }
     )
+
+    val noteEditorLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+        onResult = { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                viewModel.getNoteInfoList()
+                val unlocked = viewModel.detailSelection as? DetailSelectionState.Unlocked
+                if (unlocked != null) {
+                    detailViewModel.refreshNoteInfo(unlocked.noteId)
+                }
+            }
+        }
+    )
+
+    fun copyToClipboard(content: String) {
+        if (content.isBlank()) return
+        val clipData = ClipData.newPlainText("plain text", content)
+        coroutineScope.launch {
+            clipboardManager.setClipEntry(ClipEntry(clipData))
+            onShowSnackbar(context.getString(R.string.common_copied_to_clipboard))
+        }
+    }
 
     fun openSystemBiometricSettings() {
         val enrollIntent = if (Build.VERSION.SDK_INT >= 30) {
@@ -97,6 +142,14 @@ fun MainRoute(
         enrollLauncher.launch(enrollIntent)
     }
 
+    fun syncDetailWithSelection(selection: DetailSelectionState) {
+        when (selection) {
+            DetailSelectionState.Idle,
+            is DetailSelectionState.Locked -> detailViewModel.clearLoadedNote()
+            is DetailSelectionState.Unlocked -> detailViewModel.loadNoteForce(selection.noteId)
+        }
+    }
+
     fun checkSystemBiometricConsistency() {
         val isReady = BiometricPromptManager.isSystemBiometricReady(context)
         viewModel.updateSystemBiometricReady(isReady)
@@ -107,10 +160,17 @@ fun MainRoute(
             viewModel.disableBiometricBecauseSystemRemoved()
             showSystemBiometricRemovedDialog = true
         }
+        val synced = viewModel.syncSelectionWithBiometricState()
+        if (synced is DetailSelectionState.Locked) {
+            detailViewModel.clearLoadedNote()
+        } else if (synced is DetailSelectionState.Unlocked && detailViewModel.noteInfoState.id != synced.noteId) {
+            detailViewModel.loadNoteForce(synced.noteId)
+        }
     }
 
     fun handleAlgorithmSelected(algorithmName: String) {
         viewModel.updateAlgorithm(algorithmName)
+        detailViewModel.refreshBiometricSetting()
         onShowSnackbar(
             context.getString(R.string.screen_setting_algorithm_updated, algorithmName)
         )
@@ -146,6 +206,24 @@ fun MainRoute(
         }
     }
 
+    fun navigateToConverter() {
+        navHostController.navigate(MainBottomNavigationItem.Converter) {
+            popUpTo(navHostController.graph.startDestinationId)
+            launchSingleTop = true
+        }
+    }
+
+    fun launchEditNote(noteId: Long) {
+        val bundle = Bundle().apply {
+            putBoolean(EditorActivity.ARG_IS_EDIT, true)
+            putLong(EditorActivity.ARG_ID, noteId)
+        }
+        val intent = Intent(context, EditorActivity::class.java).apply {
+            putExtras(bundle)
+        }
+        noteEditorLauncher.launch(intent)
+    }
+
     val screenModifier = Modifier
         .fillMaxSize()
         .padding(horizontal = adaptiveConfig.horizontalPadding)
@@ -174,26 +252,18 @@ fun MainRoute(
                 BiometricPromptManager.BioAuthResult.AuthenticationSuccess -> {
                     when (val action = viewModel.pendingAuthAction) {
                         is PendingAuthAction.OpenDetail -> {
-                            val bundle = Bundle().apply {
-                                putLong(DetailActivity.ARG_ID, action.id)
-                            }
-                            val intent = Intent(context, DetailActivity::class.java).apply {
-                                putExtras(bundle)
-                            }
-                            context.startActivity(intent)
+                            viewModel.unlockSelectedNote(action.id)
+                            detailViewModel.loadNoteForce(action.id)
                         }
                         is PendingAuthAction.EditNote -> {
-                            val bundle = Bundle().apply {
-                                putBoolean(EditorActivity.ARG_IS_EDIT, true)
-                                putLong(EditorActivity.ARG_ID, action.id)
-                            }
-                            val intent = Intent(context, EditorActivity::class.java).apply {
-                                putExtras(bundle)
-                            }
-                            context.startActivity(intent)
+                            launchEditNote(action.id)
                         }
                         is PendingAuthAction.DeleteNote -> {
+                            val wasSelected = viewModel.detailSelection.selectedNoteId == action.id
                             viewModel.deleteNoteInfoById(action.id)
+                            if (wasSelected) {
+                                detailViewModel.clearLoadedNote()
+                            }
                         }
                         is PendingAuthAction.ToggleBiometric -> {
                             val currentSetting = viewModel.state.settingInfo
@@ -223,7 +293,15 @@ fun MainRoute(
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.getNoteInfoList()
+        detailViewModel.refreshBiometricSetting()
         checkSystemBiometricConsistency()
+    }
+
+    // App 進入背景時，自動將已解鎖之密語筆記重新上鎖並清空記憶體中的明文
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (viewModel.relockSelectedNoteIfPrivate()) {
+            detailViewModel.clearLoadedNote()
+        }
     }
 
     // 平板（Medium / Expanded）置中設定 Modal Dialog
@@ -327,71 +405,215 @@ fun MainRoute(
         )
     }
 
+    if (detailViewModel.uiState.isLoading) {
+        LoadingDialog()
+    }
+
     NavHost(
         modifier = modifier,
         navController = navHostController,
-        startDestination = MainBottomNavigationItem.NoteList
+        startDestination = MainBottomNavigationItem.Converter
     ) {
         composable<MainBottomNavigationItem.NoteList> {
             val isBiometricEffective = viewModel.state.isBiometricEffective
+            val keyboardManager = LocalSoftwareKeyboardController.current
+            val baseDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
+            val scaffoldDirective = baseDirective.copy(
+                maxHorizontalPartitions = if (adaptiveConfig.useListDetailTwoPane) 2 else 1
+            )
+            val listDetailNavigator = rememberListDetailPaneScaffoldNavigator<Long>(
+                scaffoldDirective = scaffoldDirective
+            )
 
-            NoteListScreen(
-                modifier = screenModifier,
-                noteList = viewModel.state.noteInfoList,
-                isBiometricEffective = isBiometricEffective,
-                onBiometricHintClicked = onOpenSettings,
-                onItemCardClicked = { info ->
-                    if (info.isPrivate && isBiometricEffective) {
-                        viewModel.updatePendingAuthAction(PendingAuthAction.OpenDetail(info.id))
-                        bioAuthManager.showBiometricPrompt(
-                            title = context.getString(R.string.biometric_auth_title),
-                            desc = context.getString(R.string.biometric_prompt_view_note, info.title)
-                        )
-                    } else {
-                        val bundle = Bundle().apply {
-                            putLong(DetailActivity.ARG_ID, info.id)
-                        }
-                        val intent = Intent(context, DetailActivity::class.java).apply {
-                            putExtras(bundle)
-                        }
-                        context.startActivity(intent)
+            val isListVisible =
+                listDetailNavigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded
+            val isDetailVisible =
+                listDetailNavigator.scaffoldValue[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
+            val isSinglePaneDetail = !isListVisible && isDetailVisible
+
+            LaunchedEffect(isSinglePaneDetail) {
+                onSinglePaneDetailActiveChange(isSinglePaneDetail)
+            }
+
+            // 離開筆記分頁（如切換至轉換頁）時自動重鎖密語筆記並重置單窗格旗標
+            DisposableEffect(Unit) {
+                onDispose {
+                    onSinglePaneDetailActiveChange(false)
+                    if (viewModel.relockSelectedNoteIfPrivate()) {
+                        detailViewModel.clearLoadedNote()
+                    }
+                }
+            }
+
+            // 若目前檢視中的筆記遭刪除且處於手機單窗格詳細頁，自動退回清單
+            LaunchedEffect(viewModel.detailSelection, isSinglePaneDetail) {
+                if (viewModel.detailSelection is DetailSelectionState.Idle &&
+                    isSinglePaneDetail &&
+                    listDetailNavigator.canNavigateBack()
+                ) {
+                    listDetailNavigator.navigateBack()
+                }
+            }
+
+            fun triggerUnlockPrompt(noteId: Long, title: String) {
+                viewModel.updatePendingAuthAction(PendingAuthAction.OpenDetail(noteId))
+                bioAuthManager.showBiometricPrompt(
+                    title = context.getString(R.string.biometric_auth_title),
+                    desc = context.getString(R.string.biometric_prompt_view_note, title)
+                )
+            }
+
+            val sampleTableEvent = SampleTableEvent(
+                onInputValueChange = { input -> detailViewModel.setInput(input) },
+                onConvertClicked = {
+                    keyboardManager?.hide()
+                    detailViewModel.convertMessage()
+                },
+                onOutputLongClicked = { output -> copyToClipboard(output) },
+                onSampleIndexValueChange = { index ->
+                    if (index.matches(SettingInputRegex.sampleIndexInputRegex)) {
+                        detailViewModel.setSampleIndex(index)
                     }
                 },
-                onItemEditClicked = { info ->
-                    if (info.isPrivate && isBiometricEffective) {
-                        viewModel.updatePendingAuthAction(PendingAuthAction.EditNote(info.id))
-                        bioAuthManager.showBiometricPrompt(
-                            title = context.getString(R.string.biometric_auth_title),
-                            desc = context.getString(R.string.biometric_prompt_edit_note, info.title)
-                        )
-                    } else {
-                        val bundle = Bundle().apply {
-                            putBoolean(EditorActivity.ARG_IS_EDIT, true)
-                            putLong(EditorActivity.ARG_ID, info.id)
-                        }
-                        val intent = Intent(context, EditorActivity::class.java).apply {
-                            putExtras(bundle)
-                        }
-                        context.startActivity(intent)
+                onSampleSizeValueChange = { size ->
+                    if (size.matches(SettingInputRegex.sampleSizeInputRegex)) {
+                        detailViewModel.setSampleSize(size)
                     }
                 },
-                onItemDeleteClicked = { info ->
-                    if (info.isPrivate && isBiometricEffective) {
-                        viewModel.updatePendingAuthAction(PendingAuthAction.DeleteNote(info.id))
-                        bioAuthManager.showBiometricPrompt(
-                            title = context.getString(R.string.biometric_auth_title),
-                            desc = context.getString(R.string.biometric_prompt_delete_note, info.title)
+                onSampleClicked = {
+                    keyboardManager?.hide()
+                    detailViewModel.sampleMessage()
+                }
+            )
+
+            NavigableListDetailPaneScaffold(
+                navigator = listDetailNavigator,
+                modifier = Modifier.fillMaxSize(),
+                listPane = {
+                    AnimatedPane {
+                        NoteListScreen(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = adaptiveConfig.horizontalPadding,
+                                    end = if (adaptiveConfig.useListDetailTwoPane) 8.dp else adaptiveConfig.horizontalPadding
+                                ),
+                            noteList = viewModel.state.noteInfoList,
+                            selectedNoteId = if (adaptiveConfig.useListDetailTwoPane) {
+                                viewModel.detailSelection.selectedNoteId
+                            } else {
+                                null
+                            },
+                            useMultiColumnGrid = adaptiveConfig.mode == AdaptiveLayoutMode.Medium,
+                            isBiometricEffective = isBiometricEffective,
+                            onGoToConverterClicked = ::navigateToConverter,
+                            onBiometricHintClicked = onOpenSettings,
+                            onItemCardClicked = { info ->
+                                val nextSelection = viewModel.selectNote(info)
+                                syncDetailWithSelection(nextSelection)
+                                coroutineScope.launch {
+                                    listDetailNavigator.navigateTo(
+                                        pane = ListDetailPaneScaffoldRole.Detail,
+                                        contentKey = info.id
+                                    )
+                                }
+                                if (nextSelection is DetailSelectionState.Locked) {
+                                    triggerUnlockPrompt(info.id, info.title)
+                                }
+                            },
+                            onItemEditClicked = { info ->
+                                if (info.isPrivate && isBiometricEffective) {
+                                    viewModel.updatePendingAuthAction(PendingAuthAction.EditNote(info.id))
+                                    bioAuthManager.showBiometricPrompt(
+                                        title = context.getString(R.string.biometric_auth_title),
+                                        desc = context.getString(R.string.biometric_prompt_edit_note, info.title)
+                                    )
+                                } else {
+                                    launchEditNote(info.id)
+                                }
+                            },
+                            onItemDeleteClicked = { info ->
+                                if (info.isPrivate && isBiometricEffective) {
+                                    viewModel.updatePendingAuthAction(PendingAuthAction.DeleteNote(info.id))
+                                    bioAuthManager.showBiometricPrompt(
+                                        title = context.getString(R.string.biometric_auth_title),
+                                        desc = context.getString(R.string.biometric_prompt_delete_note, info.title)
+                                    )
+                                } else {
+                                    val wasSelected = viewModel.detailSelection.selectedNoteId == info.id
+                                    viewModel.deleteNoteInfoById(info.id)
+                                    if (wasSelected) {
+                                        detailViewModel.clearLoadedNote()
+                                    }
+                                }
+                            }
                         )
-                    } else {
-                        viewModel.deleteNoteInfoById(info.id)
+                    }
+                },
+                detailPane = {
+                    AnimatedPane {
+                        val navigateBackToList: () -> Unit = {
+                            keyboardManager?.hide()
+                            if (viewModel.relockSelectedNoteIfPrivate()) {
+                                detailViewModel.clearLoadedNote()
+                            }
+                            coroutineScope.launch {
+                                listDetailNavigator.navigateBack()
+                            }
+                        }
+
+                        when (val selection = viewModel.detailSelection) {
+                            DetailSelectionState.Idle -> {
+                                NoteDetailEmptyPane()
+                            }
+                            is DetailSelectionState.Locked -> {
+                                NoteDetailLockedPane(
+                                    title = selection.title,
+                                    showBackButton = isSinglePaneDetail,
+                                    onBackClicked = navigateBackToList,
+                                    onUnlockClicked = {
+                                        triggerUnlockPrompt(selection.noteId, selection.title)
+                                    }
+                                )
+                            }
+                            is DetailSelectionState.Unlocked -> {
+                                NoteDetailContentPane(
+                                    horizontalPadding = if (adaptiveConfig.useListDetailTwoPane) 24.dp else adaptiveConfig.horizontalPadding,
+                                    showBackButton = isSinglePaneDetail,
+                                    showLockIcon = detailViewModel.noteInfoState.isPrivate && isBiometricEffective,
+                                    algorithmName = viewModel.state.settingInfo.displayAlgorithmName,
+                                    noteInfo = detailViewModel.noteInfoState,
+                                    sampleSetting = detailViewModel.settingState,
+                                    sampleTableEvent = sampleTableEvent,
+                                    onBackClicked = navigateBackToList,
+                                    onEditClicked = {
+                                        keyboardManager?.hide()
+                                        launchEditNote(selection.noteId)
+                                    },
+                                    onDeleteConfirmed = {
+                                        val noteId = selection.noteId
+                                        val title = detailViewModel.noteInfoState.title
+                                        if (detailViewModel.noteInfoState.isPrivate && isBiometricEffective) {
+                                            viewModel.updatePendingAuthAction(PendingAuthAction.DeleteNote(noteId))
+                                            bioAuthManager.showBiometricPrompt(
+                                                title = context.getString(R.string.biometric_auth_title),
+                                                desc = context.getString(R.string.biometric_prompt_delete_note, title)
+                                            )
+                                        } else {
+                                            viewModel.deleteNoteInfoById(noteId)
+                                            detailViewModel.clearLoadedNote()
+                                        }
+                                    },
+                                    onCopyText = ::copyToClipboard
+                                )
+                            }
+                        }
                     }
                 }
             )
         }
         composable<MainBottomNavigationItem.Converter> {
             val keyboardManager = LocalSoftwareKeyboardController.current
-            val clipboardManager = LocalClipboard.current
-            val coroutineScope = rememberCoroutineScope()
 
             ConverterScreen(
                 modifier = screenModifier,
@@ -409,18 +631,7 @@ fun MainRoute(
                 },
                 onDuplicateClicked = {
                     keyboardManager?.hide()
-                    if (viewModel.resultState.isNotBlank()) {
-                        val clipData = ClipData.newPlainText(
-                            "plain text",
-                            viewModel.resultState
-                        )
-                        coroutineScope.launch {
-                            clipboardManager.setClipEntry(ClipEntry(clipData))
-                            onShowSnackbar(
-                                context.getString(R.string.common_copied_to_clipboard)
-                            )
-                        }
-                    }
+                    copyToClipboard(viewModel.resultState)
                 },
                 onSaveClicked = { data ->
                     keyboardManager?.hide()
@@ -432,7 +643,7 @@ fun MainRoute(
                     val intent = Intent(context, EditorActivity::class.java).apply {
                         putExtras(bundle)
                     }
-                    editorLauncher.launch(intent)
+                    converterSaveLauncher.launch(intent)
                 },
                 onClearClicked = {
                     viewModel.clear()

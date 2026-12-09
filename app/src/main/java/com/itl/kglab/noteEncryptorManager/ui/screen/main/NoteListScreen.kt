@@ -1,5 +1,6 @@
 package com.itl.kglab.noteEncryptorManager.ui.screen.main
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,14 +13,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +58,10 @@ import com.itl.kglab.noteEncryptorManager.viewmodel.main.NoteInfoListInfoData
 fun NoteListScreen(
     modifier: Modifier = Modifier,
     noteList: List<NoteInfoListInfoData>,
+    selectedNoteId: Long? = null,
+    useMultiColumnGrid: Boolean = false,
     isBiometricEffective: Boolean = false,
+    onGoToConverterClicked: () -> Unit = {},
     onBiometricHintClicked: () -> Unit = {},
     onItemCardClicked: (NoteInfoListInfoData) -> Unit,
     onItemEditClicked: (NoteInfoListInfoData) -> Unit,
@@ -59,87 +71,146 @@ fun NoteListScreen(
         mutableStateOf(DeleteNoteDataEvent())
     }
 
-    Column(
-        modifier = modifier
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            if (noteList.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+    Box(modifier = modifier) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // 未開啟身份辨識時，於清單頂部顯示可點擊輕量 Banner，點擊直接開啟設定
+            if (!isBiometricEffective) {
+                val bannerShape = RoundedCornerShape(12.dp)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 12.dp)
+                        .clip(bannerShape)
+                        .clickable(onClick = onBiometricHintClicked),
+                    shape = bannerShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
-                    Text(
-                        text = stringResource(id = R.string.screen_list_empty_list_desc),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    items(
-                        items = noteList,
-                        key = { it.id }
-                    ) { noteInfo ->
-                        NoteListItem(
-                            info = noteInfo,
-                            showLockIcon = noteInfo.isPrivate && isBiometricEffective,
-                            onItemCardClicked = {
-                                onItemCardClicked.invoke(noteInfo)
-                            },
-                            onItemEditClicked = {
-                                onItemEditClicked.invoke(noteInfo)
-                            },
-                            onItemDeleteClicked = {
-                                deleteEventState = deleteEventState.copy(
-                                    noteInfo = noteInfo,
-                                    isShowConfirmDialog = true
-                                )
-                            }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
+                        Text(
+                            text = stringResource(id = R.string.screen_list_biometric_disabled_hint),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                if (noteList.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.screen_list_empty_list_desc),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        FilledTonalButton(onClick = onGoToConverterClicked) {
+                            Text(text = stringResource(id = R.string.screen_list_go_converter_button))
+                        }
+                    }
+                } else if (useMultiColumnGrid) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 320.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        gridItems(
+                            items = noteList,
+                            key = { it.id }
+                        ) { noteInfo ->
+                            NoteListItem(
+                                info = noteInfo,
+                                isSelected = selectedNoteId == noteInfo.id,
+                                showLockIcon = noteInfo.isPrivate && isBiometricEffective,
+                                onItemCardClicked = {
+                                    onItemCardClicked.invoke(noteInfo)
+                                },
+                                onItemEditClicked = {
+                                    onItemEditClicked.invoke(noteInfo)
+                                },
+                                onItemDeleteClicked = {
+                                    deleteEventState = deleteEventState.copy(
+                                        noteInfo = noteInfo,
+                                        isShowConfirmDialog = true
+                                    )
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        items(
+                            items = noteList,
+                            key = { it.id }
+                        ) { noteInfo ->
+                            NoteListItem(
+                                info = noteInfo,
+                                isSelected = selectedNoteId == noteInfo.id,
+                                showLockIcon = noteInfo.isPrivate && isBiometricEffective,
+                                onItemCardClicked = {
+                                    onItemCardClicked.invoke(noteInfo)
+                                },
+                                onItemEditClicked = {
+                                    onItemEditClicked.invoke(noteInfo)
+                                },
+                                onItemDeleteClicked = {
+                                    deleteEventState = deleteEventState.copy(
+                                        noteInfo = noteInfo,
+                                        isShowConfirmDialog = true
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        if (!isBiometricEffective) {
-            val bannerShape = RoundedCornerShape(12.dp)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-                    .clip(bannerShape)
-                    .clickable(onClick = onBiometricHintClicked),
-                shape = bannerShape,
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = stringResource(id = R.string.screen_list_biometric_disabled_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
+        // 右下角快捷 FAB：引導回「轉換」分頁輸入原文並產生混淆密語
+        FloatingActionButton(
+            onClick = onGoToConverterClicked,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(bottom = 16.dp, end = 4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = stringResource(id = R.string.screen_list_add_note)
+            )
         }
     }
 
@@ -169,6 +240,7 @@ fun NoteListScreen(
 fun NoteListItem(
     modifier: Modifier = Modifier,
     info: NoteInfoListInfoData,
+    isSelected: Boolean = false,
     showLockIcon: Boolean = info.isPrivate,
     onItemCardClicked: () -> Unit,
     onItemEditClicked: () -> Unit,
@@ -178,16 +250,31 @@ fun NoteListItem(
         mutableStateOf(false)
     }
 
+    val cardColors = if (isSelected) {
+        CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        )
+    } else {
+        CardDefaults.outlinedCardColors()
+    }
+    val cardBorder = if (isSelected) {
+        BorderStroke(width = 2.dp, color = MaterialTheme.colorScheme.primary)
+    } else {
+        CardDefaults.outlinedCardBorder()
+    }
+
     OutlinedCard(
-        modifier = modifier
+        modifier = modifier,
+        colors = cardColors,
+        border = cardBorder
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
                 .clickable {
                     onItemCardClicked.invoke()
                 }
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             NoteItemTitle(
                 modifier = Modifier,
@@ -220,7 +307,7 @@ fun NoteListItem(
 
             Text(
                 modifier = Modifier
-                    .height(60.dp)
+                    .height(48.dp)
                     .fillMaxWidth(),
                 text = info.note,
                 maxLines = 2,
@@ -254,8 +341,9 @@ fun NoteItemTitle(
         ) {
             if (isLocked) {
                 Icon(
-                    modifier = Modifier.padding(horizontal = 2.dp),
+                    modifier = Modifier.padding(end = 4.dp),
                     imageVector = Icons.Outlined.Lock,
+                    tint = MaterialTheme.colorScheme.primary,
                     contentDescription = "Is Private Icon"
                 )
             }
@@ -264,7 +352,7 @@ fun NoteItemTitle(
                 modifier = Modifier
                     .weight(1f),
                 text = title,
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -289,6 +377,7 @@ fun NoteItemTitle(
 
         Text(
             text = desc,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -343,12 +432,12 @@ fun NoteListScreenEmptyPreview() {
 @Composable
 fun NoteListScreenPreview() {
     val list = mutableListOf<NoteInfoListInfoData>().apply {
-        repeat(15) { index ->
+        repeat(8) { index ->
             add(
                 NoteInfoListInfoData(
                     id = index.toLong(),
                     title = "Item Title $index",
-                    time = "xxxx-xx-xx",
+                    time = "2026-12-09 13:00",
                     note = "Test Note Content",
                     isPrivate = (index % 2) == 0
                 )
@@ -359,42 +448,10 @@ fun NoteListScreenPreview() {
     NoteListScreen(
         modifier = Modifier.fillMaxSize(),
         noteList = list,
+        selectedNoteId = 0L,
         isBiometricEffective = true,
         onItemCardClicked = {},
         onItemEditClicked = {},
         onItemDeleteClicked = {}
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun NoteListItemPreview() {
-    val noteInfo = NoteInfoListInfoData(
-        id = 0,
-        title = "測試標題測試標題測試標題測試標題測試標題",
-        time = "2024/12/25 16:40",
-        note = "Note內容"
-    )
-
-    NoteListItem(
-        info = noteInfo,
-        onItemCardClicked = {},
-        onItemDeleteClicked = {},
-        onItemEditClicked = {}
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun NoteListItemTitlePreview() {
-    NoteItemTitle(
-        title = "測試標題測試標題測試標題測試標題測試標題",
-        desc = "2024/12/25 16:40",
-        isLocked = true,
-        menuExpanded = false,
-        onMenuClicked = {},
-        onDismissRequest = {},
-        onEditClicked = {},
-        onDeleteClicked = {}
     )
 }

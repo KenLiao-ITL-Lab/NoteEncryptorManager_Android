@@ -34,6 +34,9 @@ class MainViewModel @Inject constructor(
     var pendingAuthAction by mutableStateOf<PendingAuthAction?>(null)
         private set
 
+    var detailSelection by mutableStateOf<DetailSelectionState>(DetailSelectionState.Idle)
+        private set
+
     init {
         getSettingInfo()
         getNoteInfoList()
@@ -58,6 +61,57 @@ class MainViewModel @Inject constructor(
 
     fun clearPendingAuthAction() {
         pendingAuthAction = null
+    }
+
+    fun selectNote(info: NoteInfoListInfoData): DetailSelectionState {
+        val next = DetailSelectionState.selectNote(
+            noteId = info.id,
+            title = info.title,
+            isPrivate = info.isPrivate,
+            isBiometricEffective = state.isBiometricEffective
+        )
+        detailSelection = next
+        return next
+    }
+
+    fun unlockSelectedNote(noteId: Long) {
+        val isPrivate = findNoteSummary(noteId)?.isPrivate ?: true
+        detailSelection = DetailSelectionState.unlock(
+            noteId = noteId,
+            isPrivate = isPrivate
+        )
+    }
+
+    /**
+     * 若目前選取之筆記為受保護的密語筆記，將其切換回鎖定狀態並回傳 true。
+     */
+    fun relockSelectedNoteIfPrivate(): Boolean {
+        val previous = detailSelection
+        val next = DetailSelectionState.relockIfPrivate(
+            current = previous,
+            isBiometricEffective = state.isBiometricEffective,
+            titleLookup = { id -> findNoteSummary(id)?.title.orEmpty() }
+        )
+        detailSelection = next
+        return previous !is DetailSelectionState.Locked && next is DetailSelectionState.Locked
+    }
+
+    fun clearSelectedNote() {
+        detailSelection = DetailSelectionState.Idle
+    }
+
+    fun syncSelectionWithBiometricState(): DetailSelectionState {
+        val next = DetailSelectionState.syncWithBiometricEffective(
+            current = detailSelection,
+            isBiometricEffective = state.isBiometricEffective,
+            titleLookup = { id -> findNoteSummary(id)?.title.orEmpty() }
+        )
+        detailSelection = next
+        return next
+    }
+
+    fun findNoteSummary(noteId: Long): NoteInfoListInfoData? {
+        return state.noteInfoList.firstOrNull { it.id == noteId }
     }
 
     fun updateSystemBiometricReady(isReady: Boolean) {
@@ -158,6 +212,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun deleteNoteInfoById(id: Long) {
+        detailSelection = DetailSelectionState.onNoteDeleted(detailSelection, id)
         viewModelScope.launch {
             repository.deleteNoteById(id)
             getNoteInfoList()
