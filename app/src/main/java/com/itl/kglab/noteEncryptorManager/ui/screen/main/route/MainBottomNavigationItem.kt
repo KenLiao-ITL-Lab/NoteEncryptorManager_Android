@@ -33,6 +33,13 @@ sealed class MainBottomNavigationItem(
         icon = R.drawable.icon_settings_24
     )
 
+    @Serializable
+    data object Editor : MainBottomNavigationItem(
+        route = "Editor",
+        label = R.string.title_func_button_edit,
+        icon = R.drawable.icon_edit_24
+    )
+
     companion object {
         /**
          * 主導覽保留兩大核心分頁（轉換首頁 → 筆記清單）；設定改由 TopAppBar 入口開啟。

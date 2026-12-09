@@ -18,15 +18,25 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
+data class EditorSaveResult(
+    val wasCreate: Boolean,
+    val noteId: Long
+)
+
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     private val repository: MainRepositoryInterface
 ) : ViewModel() {
 
     private val dateFormatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.TAIWAN)
-    private var isInitialized = false
 
     var viewState = EditorViewState()
+        private set
+
+    var isEditorOpen by mutableStateOf(false)
+        private set
+
+    var isEditMode by mutableStateOf(false)
         private set
 
     var isSaving by mutableStateOf(false)
@@ -35,7 +45,7 @@ class EditorViewModel @Inject constructor(
     var isAppBiometricEnabled by mutableStateOf(false)
         private set
 
-    private val saveCompletedChannel = Channel<Unit>(Channel.BUFFERED)
+    private val saveCompletedChannel = Channel<EditorSaveResult>(Channel.BUFFERED)
     val saveCompleted = saveCompletedChannel.receiveAsFlow()
 
     init {
@@ -48,23 +58,40 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    fun setNewInfoIfNeeded(
+    /**
+     * 從轉換器「另存為筆記」開啟新增表單，自動帶入原文與混淆雜湊結果。
+     */
+    fun openForCreate(
         input: String,
         output: String
     ) {
-        if (isInitialized) return
-        isInitialized = true
-        setNewInfo(input = input, output = output)
-    }
-
-    fun setNewInfo(
-        input: String,
-        output: String
-    ) {
+        refreshBiometricSetting()
+        isEditMode = false
+        isEditorOpen = true
         viewState.setNewInfo(
             input = input,
             output = output
         )
+    }
+
+    /**
+     * 從清單選單或詳細頁開啟既有的筆記進行編輯。
+     */
+    fun openForEdit(id: Long) {
+        refreshBiometricSetting()
+        isEditMode = true
+        isEditorOpen = true
+        viewState.initNoteInfo(EditorNoteInfoData(id = id))
+        findNoteInfo(id)
+    }
+
+    /**
+     * 關閉表單並清空記憶體中的明文與密文暫存。
+     */
+    fun closeEditor() {
+        isEditorOpen = false
+        isEditMode = false
+        viewState.initNoteInfo(EditorNoteInfoData())
     }
 
     fun updateNoteInfo(
@@ -77,12 +104,6 @@ class EditorViewModel @Inject constructor(
             note = note,
             isPrivate = isPrivate
         )
-    }
-
-    fun findNoteInfoIfNeeded(id: Long) {
-        if (isInitialized) return
-        isInitialized = true
-        findNoteInfo(id)
     }
 
     fun findNoteInfo(id: Long) {
@@ -105,11 +126,12 @@ class EditorViewModel @Inject constructor(
     fun saveNoteInfo() {
         if (isSaving) return
         val info = viewState.noteInfo
+        val isCreate = info.id == 0L
 
         viewModelScope.launch {
             isSaving = true
             try {
-                if (info.id == 0L) {
+                if (isCreate) {
                     repository.createNoteInfo(
                         NoteInfoColumn(
                             id = 0,
@@ -132,7 +154,13 @@ class EditorViewModel @Inject constructor(
                         )
                     )
                 }
-                saveCompletedChannel.trySend(Unit)
+                closeEditor()
+                saveCompletedChannel.trySend(
+                    EditorSaveResult(
+                        wasCreate = isCreate,
+                        noteId = info.id
+                    )
+                )
             } finally {
                 isSaving = false
             }

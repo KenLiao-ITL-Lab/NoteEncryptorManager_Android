@@ -36,6 +36,7 @@ import com.itl.kglab.noteEncryptorManager.ui.screen.main.route.MainBottomNavigat
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.route.MainRoute
 import com.itl.kglab.noteEncryptorManager.ui.theme.NoteEncryptorManagerTheme
 import com.itl.kglab.noteEncryptorManager.viewmodel.detail.DetailViewModel
+import com.itl.kglab.noteEncryptorManager.viewmodel.editor.EditorViewModel
 import com.itl.kglab.noteEncryptorManager.viewmodel.main.MainViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ class MainActivity : FragmentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
     private val detailViewModel: DetailViewModel by viewModels()
+    private val editorViewModel: EditorViewModel by viewModels()
 
     private val bioAuthManager by lazy {
         BiometricPromptManager(this)
@@ -67,17 +69,32 @@ class MainActivity : FragmentActivity() {
                 val currentDestination = navBackStackEntry?.destination
                 val isSettingFullScreen =
                     currentDestination?.hasRoute<MainBottomNavigationItem.Setting>() == true
-                val hideMainChrome = isSettingFullScreen || isSinglePaneDetailActive
+                val isEditorFullScreen =
+                    currentDestination?.hasRoute<MainBottomNavigationItem.Editor>() == true
+                val hideMainChrome =
+                    isSettingFullScreen || isEditorFullScreen || isSinglePaneDetailActive
 
-                // 視窗尺寸動態切換時，自動在手機設定子頁與平板設定 Modal Dialog 間無縫轉換
+                // 視窗尺寸動態切換時，自動在手機全頁子畫面與平板 Modal Dialog 間無縫轉換
                 LaunchedEffect(adaptiveConfig.useModalDialogForSecondaryScreens) {
-                    if (adaptiveConfig.useModalDialogForSecondaryScreens && isSettingFullScreen) {
-                        navController.popBackStack()
-                        showSettingsDialog = true
-                    } else if (!adaptiveConfig.useModalDialogForSecondaryScreens && showSettingsDialog) {
-                        showSettingsDialog = false
-                        navController.navigate(MainBottomNavigationItem.Setting) {
-                            launchSingleTop = true
+                    if (adaptiveConfig.useModalDialogForSecondaryScreens) {
+                        if (isSettingFullScreen) {
+                            navController.popBackStack()
+                            showSettingsDialog = true
+                        }
+                        if (isEditorFullScreen) {
+                            navController.popBackStack()
+                        }
+                    } else {
+                        if (showSettingsDialog) {
+                            showSettingsDialog = false
+                            navController.navigate(MainBottomNavigationItem.Setting) {
+                                launchSingleTop = true
+                            }
+                        }
+                        if (editorViewModel.isEditorOpen && !isEditorFullScreen) {
+                            navController.navigate(MainBottomNavigationItem.Editor) {
+                                launchSingleTop = true
+                            }
                         }
                     }
                 }
@@ -139,6 +156,7 @@ class MainActivity : FragmentActivity() {
                             adaptiveConfig = adaptiveConfig,
                             viewModel = mainViewModel,
                             detailViewModel = detailViewModel,
+                            editorViewModel = editorViewModel,
                             bioAuthManager = bioAuthManager,
                             showSettingsDialog = showSettingsDialog,
                             onSinglePaneDetailActiveChange = { active ->

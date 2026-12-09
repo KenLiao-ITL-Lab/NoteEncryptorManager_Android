@@ -1,10 +1,8 @@
 package com.itl.kglab.noteEncryptorManager.ui.screen.main.route
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
-import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -54,18 +53,21 @@ import com.itl.kglab.noteEncryptorManager.ui.screen.detail.NoteDetailContentPane
 import com.itl.kglab.noteEncryptorManager.ui.screen.detail.NoteDetailEmptyPane
 import com.itl.kglab.noteEncryptorManager.ui.screen.detail.NoteDetailLockedPane
 import com.itl.kglab.noteEncryptorManager.ui.screen.detail.SampleTableEvent
-import com.itl.kglab.noteEncryptorManager.ui.screen.editor.EditorActivity
+import com.itl.kglab.noteEncryptorManager.ui.screen.editor.NoteEditorModalDialog
+import com.itl.kglab.noteEncryptorManager.ui.screen.editor.NoteEditorScreen
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.ConverterScreen
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.NoteListScreen
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.SettingModalDialog
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.SettingScreen
 import com.itl.kglab.noteEncryptorManager.viewmodel.detail.DetailViewModel
+import com.itl.kglab.noteEncryptorManager.viewmodel.editor.EditorViewModel
 import com.itl.kglab.noteEncryptorManager.viewmodel.main.DetailSelectionState
 import com.itl.kglab.noteEncryptorManager.viewmodel.main.MainViewModel
 import kotlinx.coroutines.launch
 
 /**
- * 關於 Type safety in Kotlin DSL and Navigation Compose 可參考下列文件：
+ * 單一 Activity 內部路由與對話框協調器。
+ * 關於 Type safety in Kotlin DSL and Navigation Compose 可參考：
  * - https://developer.android.com/guide/navigation/design/type-safety
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -76,6 +78,7 @@ fun MainRoute(
     adaptiveConfig: AdaptiveLayoutConfig = AdaptiveLayoutConfig.fromMode(AdaptiveLayoutMode.Compact),
     viewModel: MainViewModel,
     detailViewModel: DetailViewModel,
+    editorViewModel: EditorViewModel,
     bioAuthManager: BiometricPromptManager,
     showSettingsDialog: Boolean = false,
     onSinglePaneDetailActiveChange: (Boolean) -> Unit = {},
@@ -94,29 +97,6 @@ fun MainRoute(
     val enrollLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
         onResult = {}
-    )
-
-    val converterSaveLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
-        onResult = { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                viewModel.clear()
-                viewModel.getNoteInfoList()
-            }
-        }
-    )
-
-    val noteEditorLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
-        onResult = { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                viewModel.getNoteInfoList()
-                val unlocked = viewModel.detailSelection as? DetailSelectionState.Unlocked
-                if (unlocked != null) {
-                    detailViewModel.refreshNoteInfo(unlocked.noteId)
-                }
-            }
-        }
     )
 
     fun copyToClipboard(content: String) {
@@ -213,15 +193,29 @@ fun MainRoute(
         }
     }
 
-    fun launchEditNote(noteId: Long) {
-        val bundle = Bundle().apply {
-            putBoolean(EditorActivity.ARG_IS_EDIT, true)
-            putLong(EditorActivity.ARG_ID, noteId)
+    fun openEditorContainer() {
+        if (!adaptiveConfig.useModalDialogForSecondaryScreens) {
+            navHostController.navigate(MainBottomNavigationItem.Editor) {
+                launchSingleTop = true
+            }
         }
-        val intent = Intent(context, EditorActivity::class.java).apply {
-            putExtras(bundle)
+    }
+
+    fun closeEditorContainer() {
+        editorViewModel.closeEditor()
+        if (navHostController.currentDestination?.hasRoute<MainBottomNavigationItem.Editor>() == true) {
+            navHostController.popBackStack()
         }
-        noteEditorLauncher.launch(intent)
+    }
+
+    fun openCreateNoteEditor(input: String, output: String) {
+        editorViewModel.openForCreate(input = input, output = output)
+        openEditorContainer()
+    }
+
+    fun openEditNoteEditor(noteId: Long) {
+        editorViewModel.openForEdit(noteId)
+        openEditorContainer()
     }
 
     val screenModifier = Modifier
@@ -234,6 +228,26 @@ fun MainRoute(
         viewModel.state.settingInfo.isBiometricEnabled
     ) {
         checkSystemBiometricConsistency()
+    }
+
+    // 監聽編輯表單非同步儲存完成事件：關閉容器、刷新資料並以 Snackbar 回饋
+    LaunchedEffect(editorViewModel) {
+        editorViewModel.saveCompleted.collect { saveResult ->
+            if (navHostController.currentDestination?.hasRoute<MainBottomNavigationItem.Editor>() == true) {
+                navHostController.popBackStack()
+            }
+            viewModel.getNoteInfoList()
+            if (saveResult.wasCreate) {
+                viewModel.clear()
+                onShowSnackbar(context.getString(R.string.screen_editor_saved_message))
+            } else {
+                val unlocked = viewModel.detailSelection as? DetailSelectionState.Unlocked
+                if (unlocked != null && unlocked.noteId == saveResult.noteId) {
+                    detailViewModel.refreshNoteInfo(saveResult.noteId)
+                }
+                onShowSnackbar(context.getString(R.string.screen_editor_updated_message))
+            }
+        }
     }
 
     // 收集生物辨識事件流，並由 ViewModel 保存 pendingAuthAction 以跨組態變更
@@ -256,7 +270,7 @@ fun MainRoute(
                             detailViewModel.loadNoteForce(action.id)
                         }
                         is PendingAuthAction.EditNote -> {
-                            launchEditNote(action.id)
+                            openEditNoteEditor(action.id)
                         }
                         is PendingAuthAction.DeleteNote -> {
                             val wasSelected = viewModel.detailSelection.selectedNoteId == action.id
@@ -272,6 +286,7 @@ fun MainRoute(
                                 info = currentSetting.info.copy(isBiometricEnabled = action.targetState)
                             )
                             viewModel.saveSettingInfo(newSetting)
+                            editorViewModel.refreshBiometricSetting()
                         }
                         null -> {}
                     }
@@ -294,6 +309,7 @@ fun MainRoute(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.getNoteInfoList()
         detailViewModel.refreshBiometricSetting()
+        editorViewModel.refreshBiometricSetting()
         checkSystemBiometricConsistency()
     }
 
@@ -313,6 +329,32 @@ fun MainRoute(
             onAlgorithmSelected = ::handleAlgorithmSelected,
             onToggleBiometric = ::handleToggleBiometric,
             onDismissRequest = onDismissSettingsDialog
+        )
+    }
+
+    // 平板（Medium / Expanded）置中新增／編輯 Modal Dialog
+    if (adaptiveConfig.useModalDialogForSecondaryScreens && editorViewModel.isEditorOpen) {
+        NoteEditorModalDialog(
+            maxWidth = adaptiveConfig.dialogMaxWidth,
+            isEditMode = editorViewModel.isEditMode,
+            isSaving = editorViewModel.isSaving,
+            noteInfo = editorViewModel.viewState.noteInfo,
+            isBiometricEnabled = viewModel.state.isBiometricEffective,
+            onTableChanged = { updated ->
+                editorViewModel.updateNoteInfo(
+                    title = updated.title,
+                    note = updated.note,
+                    isPrivate = updated.isPrivate
+                )
+            },
+            onBiometricDisabledClicked = {
+                onShowSnackbar(context.getString(R.string.biometric_editor_disabled_toast))
+            },
+            onSaveClicked = {
+                editorViewModel.saveNoteInfo()
+            },
+            onDismissRequest = ::closeEditorContainer,
+            onCopyContent = ::copyToClipboard
         )
     }
 
@@ -405,7 +447,7 @@ fun MainRoute(
         )
     }
 
-    if (detailViewModel.uiState.isLoading) {
+    if (detailViewModel.uiState.isLoading || editorViewModel.isSaving) {
         LoadingDialog()
     }
 
@@ -439,7 +481,7 @@ fun MainRoute(
             DisposableEffect(Unit) {
                 onDispose {
                     onSinglePaneDetailActiveChange(false)
-                    if (viewModel.relockSelectedNoteIfPrivate()) {
+                    if (!editorViewModel.isEditorOpen && viewModel.relockSelectedNoteIfPrivate()) {
                         detailViewModel.clearLoadedNote()
                     }
                 }
@@ -529,7 +571,7 @@ fun MainRoute(
                                         desc = context.getString(R.string.biometric_prompt_edit_note, info.title)
                                     )
                                 } else {
-                                    launchEditNote(info.id)
+                                    openEditNoteEditor(info.id)
                                 }
                             },
                             onItemDeleteClicked = { info ->
@@ -588,7 +630,7 @@ fun MainRoute(
                                     onBackClicked = navigateBackToList,
                                     onEditClicked = {
                                         keyboardManager?.hide()
-                                        launchEditNote(selection.noteId)
+                                        openEditNoteEditor(selection.noteId)
                                     },
                                     onDeleteConfirmed = {
                                         val noteId = selection.noteId
@@ -635,15 +677,10 @@ fun MainRoute(
                 },
                 onSaveClicked = { data ->
                     keyboardManager?.hide()
-                    val bundle = Bundle().apply {
-                        putBoolean(EditorActivity.ARG_IS_EDIT, false)
-                        putString(EditorActivity.ARG_OUTPUT, data.outputMessage)
-                        putString(EditorActivity.ARG_INPUT, data.inputMessage)
-                    }
-                    val intent = Intent(context, EditorActivity::class.java).apply {
-                        putExtras(bundle)
-                    }
-                    converterSaveLauncher.launch(intent)
+                    openCreateNoteEditor(
+                        input = data.inputMessage,
+                        output = data.outputMessage
+                    )
                 },
                 onClearClicked = {
                     viewModel.clear()
@@ -661,6 +698,31 @@ fun MainRoute(
                 onBackClicked = {
                     navHostController.popBackStack()
                 }
+            )
+        }
+        composable<MainBottomNavigationItem.Editor> {
+            NoteEditorScreen(
+                modifier = Modifier.fillMaxSize(),
+                horizontalPadding = adaptiveConfig.horizontalPadding,
+                isEditMode = editorViewModel.isEditMode,
+                isSaving = editorViewModel.isSaving,
+                noteInfo = editorViewModel.viewState.noteInfo,
+                isBiometricEnabled = viewModel.state.isBiometricEffective,
+                onTableChanged = { updated ->
+                    editorViewModel.updateNoteInfo(
+                        title = updated.title,
+                        note = updated.note,
+                        isPrivate = updated.isPrivate
+                    )
+                },
+                onBiometricDisabledClicked = {
+                    onShowSnackbar(context.getString(R.string.biometric_editor_disabled_toast))
+                },
+                onSaveClicked = {
+                    editorViewModel.saveNoteInfo()
+                },
+                onCancelClicked = ::closeEditorContainer,
+                onCopyContent = ::copyToClipboard
             )
         }
     }

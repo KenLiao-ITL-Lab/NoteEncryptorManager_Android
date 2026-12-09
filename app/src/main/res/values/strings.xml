@@ -55,13 +55,15 @@
     <string name="screen_setting_reset">重置</string>
 
     <!-- Editor Screen -->
-    <string name="title_activity_editor">EditorActivity</string>
+    <string name="screen_editor_create_title">新增密語筆記</string>
+    <string name="screen_editor_edit_title">編輯筆記</string>
     <string name="screen_editor_title_label">標題</string>
     <string name="screen_editor_private_checkbox_label">是否啟用生物驗證</string>
     <string name="screen_editor_note_label">備註</string>
+    <string name="screen_editor_saved_message">已儲存密語筆記</string>
+    <string name="screen_editor_updated_message">已更新筆記內容</string>
 
     <!-- Detail Screen -->
-    <string name="title_activity_detail">DetailActivity</string>
     <string name="screen_detail_empty_title">尚未選擇密語筆記</string>
     <string name="screen_detail_empty_desc">請從左側清單選擇一筆已儲存的密語筆記，或切換至「轉換」產生新的混淆密語</string>
     <string name="screen_detail_locked_desc">此筆記已受身份辨識保護，通過驗證後即可檢視與取樣</string>

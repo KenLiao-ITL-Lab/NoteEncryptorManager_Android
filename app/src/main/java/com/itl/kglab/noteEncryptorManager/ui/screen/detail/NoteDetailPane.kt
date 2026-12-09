@@ -58,6 +58,15 @@ import com.itl.kglab.noteEncryptorManager.ui.dialog.DeleteConfirmDialog
 import com.itl.kglab.noteEncryptorManager.viewmodel.detail.NoteInfoTableData
 import com.itl.kglab.noteEncryptorManager.viewmodel.detail.SampleSettingData
 
+data class SampleTableEvent(
+    val onConvertClicked: () -> Unit,
+    val onInputValueChange: (String) -> Unit,
+    val onOutputLongClicked: (String) -> Unit,
+    val onSampleIndexValueChange: (String) -> Unit,
+    val onSampleSizeValueChange: (String) -> Unit,
+    val onSampleClicked: () -> Unit
+)
+
 /**
  * 平板雙窗格右側尚未選取筆記時顯示的空狀態引導畫面。
  */
