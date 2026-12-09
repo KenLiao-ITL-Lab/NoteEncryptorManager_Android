@@ -36,7 +36,6 @@
     <string name="screen_list_empty_list_desc">尚未儲存密語筆記，請先前往「轉換」輸入文字產生混淆密語後儲存</string>
     <string name="screen_list_go_converter_button">前往轉換建立密語</string>
     <string name="screen_list_biometric_disabled_hint">尚未設定或開啟身份辨識，點擊前往設定</string>
-    <string name="screen_list_add_note">前往轉換建立密語</string>
 
     <!-- Setting Screen -->
     <string name="screen_setting_algorithm_menu_label">雜湊演算法</string>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -118,6 +119,7 @@ fun NoteDetailLockedPane(
     Column(modifier = modifier.fillMaxSize()) {
         if (showBackButton) {
             TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     Text(
                         text = title,
@@ -207,52 +209,54 @@ fun NoteDetailContentPane(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (showLockIcon) {
-                        Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary
+        // 僅於手機單窗格顯示內層 TopAppBar；平板雙窗格已有外層主 TopAppBar，避免重複標題列與頂部留白
+        if (showBackButton) {
+            TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (showLockIcon) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Text(
+                            text = noteInfo.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = noteInfo.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            },
-            navigationIcon = {
-                if (showBackButton) {
+                },
+                navigationIcon = {
                     IconButton(onClick = onBackClicked) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(id = R.string.title_func_button_return)
                         )
                     }
+                },
+                actions = {
+                    IconButton(onClick = onEditClicked) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(id = R.string.title_func_button_edit)
+                        )
+                    }
+                    IconButton(onClick = { showDeleteConfirmDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = stringResource(id = R.string.common_delete)
+                        )
+                    }
                 }
-            },
-            actions = {
-                IconButton(onClick = onEditClicked) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = stringResource(id = R.string.title_func_button_edit)
-                    )
-                }
-                IconButton(onClick = { showDeleteConfirmDialog = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = stringResource(id = R.string.common_delete)
-                    )
-                }
-            }
-        )
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -260,13 +264,21 @@ fun NoteDetailContentPane(
                 .fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = horizontalPadding, vertical = 12.dp),
+                .padding(
+                    start = horizontalPadding,
+                    end = horizontalPadding,
+                    top = if (showBackButton) 12.dp else 4.dp,
+                    bottom = 16.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 卡片 1：筆記基本資訊卡
+            // 卡片 1：筆記基本資訊卡（平板雙窗格於標題列右側內嵌編輯與刪除按鈕）
             DetailNoteInfoCard(
                 noteInfo = noteInfo,
                 showLockIcon = showLockIcon,
+                showInlineActions = !showBackButton,
+                onEditClicked = onEditClicked,
+                onDeleteClicked = { showDeleteConfirmDialog = true },
                 onCopyNote = { onCopyText(noteInfo.note) }
             )
 
@@ -307,6 +319,9 @@ fun NoteDetailContentPane(
 private fun DetailNoteInfoCard(
     noteInfo: NoteInfoTableData,
     showLockIcon: Boolean,
+    showInlineActions: Boolean,
+    onEditClicked: () -> Unit,
+    onDeleteClicked: () -> Unit,
     onCopyNote: () -> Unit
 ) {
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -334,6 +349,20 @@ private fun DetailNoteInfoCard(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
+                if (showInlineActions) {
+                    IconButton(onClick = onEditClicked) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(id = R.string.title_func_button_edit)
+                        )
+                    }
+                    IconButton(onClick = onDeleteClicked) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = stringResource(id = R.string.common_delete)
+                        )
+                    }
+                }
             }
 
             Text(
