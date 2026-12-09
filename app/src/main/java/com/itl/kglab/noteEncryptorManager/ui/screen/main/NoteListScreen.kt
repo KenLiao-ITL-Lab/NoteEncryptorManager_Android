@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,7 +26,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -279,22 +277,6 @@ fun NoteListItem(
                     menuExpanded = false
                     onItemDeleteClicked()
                 }
-            )
-
-            HorizontalDivider(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .height(1.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-
-            Text(
-                modifier = Modifier
-                    .height(48.dp)
-                    .fillMaxWidth(),
-                text = info.note,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
             )
         }
     }
