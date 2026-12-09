@@ -43,10 +43,12 @@ All main source code lives under `app/src/main/java/com/itl/kglab/noteEncryptorM
      - **里氏替換（LSP）**：所有實作與測試替身（Fake）須完整遵守介面契約與預期行為。
      - **介面隔離（ISP）**：介面與 Composable 參數保持精簡，只傳遞元件真正需要的狀態與回呼，避免肥大介面或傳入整個 ViewModel 至純 UI 子元件。
      - **依賴反轉（DIP）**：高層模組（ViewModel、UI）依賴抽象介面（如 `MainRepositoryInterface`、`CoroutineDispatcher`）並由 Hilt 注入。
-3. **Cryptography & Auth Safety**: Treat `tools/CryptographicUtility.kt`, `tools/HashTools.kt`, `manager/BiometricPromptManager.kt`, and `android:allowBackup="false"` in `AndroidManifest.xml` as security-critical. Do not weaken encryption parameters, disable biometric checks, or log plaintext note contents/keys.
-4. **Room Database Changes**: Whenever modifying Room entities or `AppDatabase`, increment the database version, provide proper migrations, and preserve `exportSchema = true` schemas under `app/schemas/`.
-5. **Dependencies**: Add or update dependencies in `gradle/libs.versions.toml` instead of hardcoding versions in `app/build.gradle.kts`.
-6. **Testing**: Prefer adding JUnit tests under `app/src/test/` for repository, ViewModel, regex, and utility changes, and run `./gradlew testDebugUnitTest` to verify.
+3. **Documentation Update Policy**:
+   - **調整尚未結束前，不主動更新文件**：於功能開發、重構或 UI/UX 調整尚未定案前，不需要主動修改 `docs/` 或 `README.md` 等專案文件；一律待開發者明確要求時才進行文件更新與同步。
+4. **Cryptography & Auth Safety**: Treat `tools/CryptographicUtility.kt`, `tools/HashTools.kt`, `manager/BiometricPromptManager.kt`, and `android:allowBackup="false"` in `AndroidManifest.xml` as security-critical. Do not weaken encryption parameters, disable biometric checks, or log plaintext note contents/keys.
+5. **Room Database Changes**: Whenever modifying Room entities or `AppDatabase`, increment the database version, provide proper migrations, and preserve `exportSchema = true` schemas under `app/schemas/`.
+6. **Dependencies**: Add or update dependencies in `gradle/libs.versions.toml` instead of hardcoding versions in `app/build.gradle.kts`.
+7. **Testing**: Prefer adding JUnit tests under `app/src/test/` for repository, ViewModel, regex, and utility changes, and run `./gradlew testDebugUnitTest` to verify.
 
 ## Security & Sensitive Resource Rules
 
