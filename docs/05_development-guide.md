@@ -87,6 +87,7 @@
    * `docs/<主題>`：文件更新（例如 `docs/update-ui-spec`）
 3. **小步提交與清楚的 Commit Message**：遵循 Conventional Commits 風格（如 `feat:`、`fix:`、`refactor:`、`docs:`、`test:`），每個 Commit 聚焦單一目的。
 4. **驗證後透過 Pull Request 合併**：合併回 `main` 前，須確認 `./gradlew assembleDebug`、`./gradlew testDebugUnitTest` 與 `./gradlew lintDebug` 全數通過；完成 Code Review 與合併後刪除已合併的主題分支。
+5. **文件更新原則**：於功能開發、重構或 UI/UX 調整尚未定案前，不主動修改 `docs/` 與 `README.md`；一律待開發者明確要求時再統一進行文件同步。
 
 ---
 

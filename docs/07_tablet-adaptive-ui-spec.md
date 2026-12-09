@@ -16,7 +16,7 @@
 ### 1.2 已定案之核心架構決策
 * **單一 Activity 架構**：整合至 `MainActivity`（保留繼承 `FragmentActivity` 以支援 `BiometricPrompt`），取代現行獨立的 `DetailActivity` 與 `EditorActivity`。
 * **精簡主導覽（2 大分頁＋獨立設定入口）**：主導覽維持 **「轉換（預設首頁）」** 與 **「筆記（第二主分頁）」**；低頻的 **「設定」** 移至頂部 `TopAppBar` 右上角，不占用常駐分頁。
-* **單一密語建立源頭**：新筆記一律於「轉換」頁輸入原文並產生混淆亂碼後，點擊「另存為筆記」建立；「筆記」清單空狀態按鈕與右下角 FAB 皆直接引導切回「轉換」頁。
+* **單一密語建立源頭**：新筆記一律於「轉換」頁輸入原文並產生混淆亂碼後，點擊「另存為筆記」建立；「筆記」清單不配置 FAB，僅於空狀態提供按鈕引導切回「轉換」頁。
 * **視窗斷點驅動（`WindowWidthSizeClass`）**：不硬判裝置類型，一律依 `currentWindowAdaptiveInfo()` 動態切換單窗格／雙窗格與全螢幕／Modal Dialog 容器。
 
 ---
@@ -41,7 +41,7 @@ flowchart TD
 
     ConvertTab --> SaveAsNote["產生混淆密語後：另存為筆記"]
     NotesTab --> ListDetail["ListDetailPaneScaffold\n手機：單窗格切頁｜平板 Expanded：左清單＋右詳細並排"]
-    NotesTab -- "空狀態按鈕 / FAB 引導" --> ConvertTab
+    NotesTab -- "空狀態按鈕引導" --> ConvertTab
 
     SaveAsNote --> EditorContainer["新增／編輯表單\n手機：全螢幕子頁｜平板：Modal Dialog"]
     ListDetail -- "編輯按鈕" --> EditorContainer
@@ -59,25 +59,24 @@ flowchart TD
   * 點擊橫幅**直接開啟設定**（手機進入設定子頁、平板開啟設定 Dialog），開啟完成後自動隱藏。
 * **清單內容**：
   * 本階段**不新增搜尋或篩選列**，保持清單純淨專注。
-  * 每筆卡片維持穩定 `key = { it.id }`，顯示鎖頭圖示（僅在 `note.isPrivate && isBiometricEffective` 時顯示）、單行標題、建立時間、最多兩行備註預覽，以及右上角選單（編輯／刪除）。
+  * 每筆卡片維持穩定 `key = { it.id }`，精簡呈現鎖頭圖示（僅在 `note.isPrivate && isBiometricEffective` 時顯示）、單行標題、建立時間以及右上角選單（編輯／刪除），不顯示備註預覽區塊。
   * **平板 Expanded 雙窗格**：目前於右側開啟之筆記卡片呈現選中高亮外框／背景（`secondaryContainer` 與 `primary` 邊框），清楚標示目前焦點。
-* **空狀態與 FAB 引導**：
-  * 無筆記時顯示空狀態說明，並提供「前往轉換建立密語」按鈕直接切回「轉換」首頁。
-  * 右下角提供快捷 `FloatingActionButton`（`＋`），點擊同樣直接切換回「轉換」首頁輸入原文產生混淆密語，**不直接建立空白純筆記**。
+* **空狀態引導**：
+  * 筆記分頁不放置 FAB；無筆記時顯示空狀態說明，並提供「前往轉換建立密語」按鈕直接切回「轉換」首頁。
 
 ### 3.2 筆記詳細與取樣窗格（Note Detail）
-* **未選取空狀態（僅平板雙窗格）**：右側尚未選取任何筆記時，顯示圖示與引導文字（「請從左側選擇一筆筆記，或點擊新增建立密語筆記」）。
-* **頂部操作列**：
-  * 手機單窗格顯示返回按鈕；平板雙窗格不需返回按鈕。
-  * 右側提供「編輯」與「刪除」動作按鈕（刪除須經 `DeleteConfirmDialog` 確認；若為密語筆記且 `isBiometricEffective`，刪除確認後依規則驗證或依目前解鎖狀態安全處理）。
+* **未選取空狀態（僅平板雙窗格）**：右側尚未選取任何筆記時，顯示圖示與引導文字（「請從左側清單選擇一筆已儲存的密語筆記，或切換至「轉換」產生新的混淆密語」）。
+* **頂部操作列與對齊**：
+  * 手機單窗格顯示內層 `TopAppBar`（`windowInsets = WindowInsets(0, 0, 0, 0)`，包含返回、標題、編輯與刪除）。
+  * 平板雙窗格因外層已有主 `TopAppBar`，不再顯示重複的內層 `TopAppBar`，改將「編輯」與「刪除」按鈕整合至第一張筆記基本資訊卡標題列右側，使左右窗格頂部齊平（刪除皆須經 `DeleteConfirmDialog` 確認）。
 * **三段式獨立卡片（依日常使用頻率由高至低排序）**：
   1. **卡片一：筆記基本資訊卡**
-     * 顯示標題、密語保護徽章／鎖頭（僅 `isPrivate && isBiometricEffective`）、建立時間與備註內容。
+     * 顯示標題、密語保護徽章／鎖頭（僅 `isPrivate && isBiometricEffective`）、建立時間與備註內容（平板雙窗格於標題列右側附編輯與刪除按鈕）。
      * 備註區提供右上角明確的「複製」圖示按鈕（同時保留長按複製），點擊後以 `Snackbar` 提示「已複製到剪貼簿」。
   2. **卡片二：取樣結果與取樣設定卡（高頻操作焦點）**
      * 上半部以**等寬字體（`FontFamily.Monospace`）＋高對比容器（`surfaceContainerHighest`）**突顯 `sampledMessage`，右上角附明確一鍵「複製」圖示按鈕（並保留長按複製）。
      * 下半部配置「取樣起始（0～99）」與「取樣長度（1～99，空白或 0 預設 8）」輸入欄位，搭配 Filled **「取樣」** 主按鈕，取樣後自動加密回存資料庫。
-     * 若該筆筆記尚無雜湊輸出（`output` 為空，例如直接從 FAB 新增的純筆記），顯示提示並引導使用者於下方展開轉換卡計算雜湊。
+     * 若極端舊資料尚無雜湊輸出（`output` 為空），顯示防呆提示並引導使用者於下方展開轉換卡計算雜湊。
   3. **卡片三：原文與雜湊轉換卡（可摺疊區塊）**
      * **預設狀態**：若該筆筆記已有雜湊結果（`output.isNotBlank()`），預設為**摺疊**以保持畫面精簡；若尚無雜湊結果則**自動展開**。
      * **展開內容**：顯示目前系統使用中的雜湊演算法標籤、原文輸入框（`KeyboardType.Text`）、Filled／Tonal **「轉換」** 按鈕，以及等寬字體的完整雜湊結果（附一鍵「複製」圖示按鈕與長按複製）；轉換完成後自動回存資料庫。
@@ -88,11 +87,11 @@ flowchart TD
   * **從轉換頁「另存為筆記」新增**（唯一新增來源）：須於轉換頁先輸入原文並計算出非空混淆亂碼後才啟用，`id = 0L`，自動帶入原文與雜湊結果；儲存完成後清空轉換頁輸入與結果並以 `Snackbar` 提示。
   * **從清單選單或詳細頁編輯**：載入既有筆記（保留原始 `timeDesc` 及既有的原文、雜湊與取樣設定），以 `NoteInfoUpdate` 執行局部更新。
 * **容器與排版**：
-  * **手機（Compact）**：全螢幕子頁面，頂部 `TopAppBar` 含返回按鈕與 Filled／Text「儲存」動作。
-  * **平板（Medium / Expanded）**：置中 **Modal Dialog**（`widthIn(max = 600.dp)`），頂部顯示「新增筆記」或「編輯筆記」標題與關閉按鈕，底部提供「取消」與 Filled「儲存」按鈕。
+  * **手機（Compact）**：全螢幕子頁面，頂部 `TopAppBar`（`windowInsets = 0`）含返回按鈕與 Filled「儲存」動作。
+  * **平板（Medium / Expanded）**：置中 **Modal Dialog**（`widthIn(max = 600.dp)`），頂部顯示「新增密語筆記」或「編輯筆記」標題與關閉按鈕，底部提供「取消」與 Filled「儲存」按鈕。
 * **表單欄位**：
   * 標題（單行）、身份辨識保護 `Switch`（若 `isBiometricEffective == false` 則反灰禁用，點擊顯示「請先至設定選單開啟身份辨識功能」提示，並於編輯舊筆記時維持原 `isPrivate` 值不被覆寫）、備註。
-  * 若存在原文或雜湊內容，於下方以唯讀等寬字體卡片顯示（支援一鍵複製與長按複製）；若為 FAB 建立的純筆記且原文／密文皆為空，則可省略或精簡顯示唯讀區。
+  * 若存在原文或雜湊內容，於下方以唯讀等寬字體卡片顯示（支援一鍵複製與長按複製）。
 * **寫入同步**：維持防重入（`isSaving`）與等待資料庫非同步寫入完成後才關閉表單並刷新清單／詳細頁之機制。
 
 ### 3.4 快速轉換器（Converter）
@@ -146,7 +145,7 @@ stateDiagram-v2
 ## 5. 視覺設計系統、色彩與回饋規範
 
 ### 5.1 Material 3 按鈕與元件階層
-* **主要動作（Primary）**：新增筆記 FAB（`FloatingActionButton`）、轉換、取樣、儲存 → 使用 `Button`（Filled）或 `FilledTonalButton`。
+* **主要動作（Primary）**：轉換、取樣、儲存 → 使用 `Button`（Filled）或 `FilledTonalButton`。
 * **次要動作（Secondary）**：複製、另存為筆記、取消、重試驗證 → 使用 `OutlinedButton` 或 `TextButton`。
 * **一鍵複製按鈕**：所有密文、取樣結果與備註卡片右上角均提供 `IconButton`（複製圖示＋明確無障礙描述），並保留長按複製行為。
 * **密文／取樣文字樣式**：統一採用 `FontFamily.Monospace`、較高行高與高對比表面色（`MaterialTheme.colorScheme.surfaceContainerHighest`），提升密碼與雜湊字元辨識度（如 `0/O`、`1/l/I`）。
@@ -181,7 +180,7 @@ stateDiagram-v2
 | 主題與視覺 | [Color.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Color.kt)、[Theme.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Theme.kt) | 替換預設 Fallback 為深青藍安全色系 |
 | 自適應工具 | [AdaptiveLayoutConfig.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/adaptive/AdaptiveLayoutConfig.kt) | 封裝 `WindowWidthSizeClass`、響應式邊距與容器模式（Dialog vs 全頁、雙窗格 vs 單窗格） |
 | 導覽與容器 | [MainActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/MainActivity.kt)、[MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt)、[MainBottomNavigationBar.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationBar.kt)、[MainBottomNavigationItem.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationItem.kt) | 改為 2 主分頁（轉換首頁＋筆記）＋ TopAppBar 設定入口、`NavigationSuiteScaffold`、全域 `SnackbarHost`、`ON_STOP` 密語自動重鎖 |
-| 筆記與詳細 | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、[NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt) | 整合 `NavigableListDetailPaneScaffold`、清單頂部身份辨識 Banner、引導回轉換之 FAB、三段式詳細卡片、鎖定佔位畫面與一鍵複製 |
+| 筆記與詳細 | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、[NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt) | 整合 `NavigableListDetailPaneScaffold`、清單頂部身份辨識 Banner、精簡列表卡片、空狀態引導按鈕、三段式詳細卡片、鎖定佔位畫面與一鍵複製 |
 | 編輯與設定 | [NoteEditorScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/NoteEditorScreen.kt)、[SettingScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/SettingScreen.kt) | 支援手機全頁／平板 Modal Dialog 雙容器；設定改 `SingleChoiceSegmentedButtonRow` 即時自動儲存 |
 | 轉換器 | [ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt) | 頂部演算法徽章 Chip、雙欄自適應排版、等寬結果卡與一鍵複製、`imePadding()` |
 | ViewModel | [MainViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/MainViewModel.kt)、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt)、[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt) | 維護選取筆記 ID 與密語解鎖狀態（`locked/unlocked`）、提供 `relockIfPrivate()`、`clearSelection()` 與演算法即時儲存方法 |
@@ -195,6 +194,7 @@ stateDiagram-v2
 * [x] **M2（單一 Activity 導覽殼層與設定／轉換重構，`feat/single-activity-navigation-shell` → `25404a9`）**：導入 `NavigationSuiteScaffold`、`TopAppBar` 設定入口與全域 `SnackbarHost`；重構 `SettingScreen`／`SettingModalDialog`（演算法即時自動儲存）與 `ConverterScreen`（演算法 Chip＋平板雙欄）。
 * [x] **M3（筆記清單＋List-Detail 雙窗格＋詳細頁三段式卡片＋產品核心校正，`feat/notes-list-detail-redesign` → `5528a6e`）**：導入 `NavigableListDetailPaneScaffold`、清單頂部身份辨識 Banner、三段式詳細卡片、完整密語鎖定佔位與切頁／`ON_STOP` 自動重新上鎖，並恢復「轉換首頁優先＋禁止建立空白純筆記」之產品主軸。
 * [x] **M4（編輯表單雙容器遷移與舊 Activity 清理，`feat/editor-dialog-and-cleanup` → `6a6b194`）**：整合 `NoteEditorScreen`／`NoteEditorModalDialog` 至單一 Activity，移除舊 `DetailActivity`、`EditorActivity` 與無用舊元件，更新 `AndroidManifest.xml` 與 `AppUiFlowInstrumentedTest`。
+* [x] **M4.5（UI 細節微調，`fix/detail-top-spacing` → `1836e3c`、`refactor/simplify-note-list-card` → `1a92e90`）**：修復 `consumeWindowInsets` 與內層 `TopAppBar` 雙重狀態列空白、平板雙窗格移除重複內層 `TopAppBar` 並將編輯／刪除內嵌於基本資訊卡、移除筆記分頁 FAB 與精簡列表卡片（移除備註預覽區塊）。
 * [x] **M5（自動化測試、靜態檢查與文件同步，`docs/sync-redesign-docs`）**：通過 `assembleDebug`、`testDebugUnitTest`（10/10）、`compileDebugAndroidTestKotlin` 與 `lintDebug`，並同步更新 `AGENTS.md`、`README.md` 與 `docs/01_`～`08_` 全專案文件。（待使用者於 API 37 手機／平板模擬器執行最終實機體驗驗收 AC-1～AC-7。）
 
 ---
@@ -202,9 +202,9 @@ stateDiagram-v2
 ## 8. 驗收標準清單（Acceptance Criteria）
 
 * **AC-1（資訊架構與自適應導覽）**：預設開啟為「轉換」首頁，僅有「轉換／筆記」兩主分頁與頂部設定入口；手機顯示底部 `NavigationBar`，平板（`≥ 600dp`）自動切換左側 `NavigationRail`，選中狀態與旋轉皆正確維持。
-* **AC-2（平板 List-Detail 雙窗格與手機切頁）**：平板（`≥ 840dp`）左側清單附選中高亮、右側即時顯示三段式詳細卡片；手機點擊清單滑入詳細頁，按返回鍵正確回到清單。
+* **AC-2（平板 List-Detail 雙窗格與手機切頁）**：平板（`≥ 840dp`）左側精簡清單附選中高亮、右側頂部齊平即時顯示三段式詳細卡片；手機點擊清單滑入詳細頁，按返回鍵正確回到清單。
 * **AC-3（詳細頁優先順序與複製體驗）**：取樣結果與設定卡排於轉換卡之前；已有雜湊結果時轉換卡預設摺疊；所有密文／取樣／備註卡皆具等寬或清晰樣式、一鍵複製按鈕與長按複製，複製後顯示 `Snackbar`。
-* **AC-4（密語建立主軸與雙容器表單）**：新筆記一律由轉換頁產生非空混淆亂碼後點擊「另存為筆記」建立；筆記頁空狀態按鈕與 FAB 皆導回轉換頁（禁止建立空白純筆記）；手機以全螢幕開啟編輯與設定，平板以置中 Modal Dialog 開啟且不打斷雙窗格狀態。
+* **AC-4（密語建立主軸與雙容器表單）**：新筆記一律由轉換頁產生非空混淆亂碼後點擊「另存為筆記」建立；筆記頁不設 FAB，空狀態提供按鈕導回轉換頁（禁止建立空白純筆記）；手機以全螢幕開啟編輯與設定，平板以置中 Modal Dialog 開啟且不打斷雙窗格狀態。
 * **AC-5（設定即時儲存與演算法同步）**：設定頁切換 `SHA-256`／`SHA-512` 立即儲存並顯示 `Snackbar`，轉換頁頂部演算法徽章同步更新。
 * **AC-6（密語筆記安全邊界）**：點擊密語筆記瞬間清空舊內容並顯示鎖定佔位＋觸發 `BiometricPrompt`；驗證取消停留鎖定畫面並可按「重新驗證」；切離筆記分頁或 App 進背景（`ON_STOP`）後立即自動重新上鎖；系統取消身份辨識自動關閉與頂部 Banner 聯動正常。
 * **AC-7（API 37 大螢幕、軟鍵盤與測試回歸）**：於 API 37 手機／平板／分割視窗開啟手勢與三鍵導覽列並叫出軟鍵盤，確認輸入框與按鈕無遮擋；`assembleDebug`、`testDebugUnitTest`、`lintDebug` 與儀器測試全數通過。

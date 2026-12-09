@@ -21,7 +21,7 @@ flowchart LR
     Converter -- "產生非空亂碼 → 另存為筆記" --> Editor
     Converter -- "點擊演算法 Chip" --> Setting
     TopSetting --> Setting
-    NoteList -- "空狀態按鈕 / FAB 引導" --> Converter
+    NoteList -- "空狀態按鈕引導" --> Converter
     NoteList -- "編輯一般筆記" --> Editor
     NoteList -- "密語筆記 + 身份辨識生效" --> Bio
     Bio -- "驗證通過" --> NoteList
@@ -56,13 +56,15 @@ flowchart LR
 
 ### 2.2 筆記清單與 List-Detail 雙窗格（[NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、[NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt)）
 * **頂部未開啟身份辨識 Banner**：當 `isBiometricEffective == false` 時固定顯示於清單頂部，點擊直接開啟設定（手機進入設定子頁、平板開啟設定 Dialog）。
-* **嚴守密語建立主軸（不提供空白純筆記）**：清單空狀態提供「前往轉換建立密語」按鈕，右下角快捷 FAB 亦直接導回「轉換」首頁。
+* **嚴守密語建立主軸（不提供空白純筆記）**：筆記分頁不放置 FAB，僅於清單空狀態時提供「前往轉換建立密語」按鈕引導回「轉換」首頁。
+* **精簡列表卡片**：每筆清單卡片僅顯示鎖頭圖示（受保護時）、標題、操作選單（編輯／刪除）與建立時間，不於列表顯示備註預覽。
 * **多尺寸顯示**：
   * **Compact**：單欄 `LazyColumn`，點擊卡片滑入詳細頁。
   * **Medium**：`LazyVerticalGrid(320dp)` 多欄卡片，點擊滑入詳細頁。
   * **Expanded（`≥ 840dp`）**：`NavigableListDetailPaneScaffold` 左右雙窗格（左側清單附選中高亮外框、右側即時呈現詳細與取樣畫面；未選取時顯示 `NoteDetailEmptyPane`）。
 * **三段式詳細頁卡片（`NoteDetailContentPane`）**：
-  1. **筆記基本資訊卡**：標題、鎖頭圖示（僅 `isPrivate && isBiometricEffective`）、建立時間、備註（附一鍵複製＋長按複製），頂部操作列提供編輯與刪除（經 `DeleteConfirmDialog` 確認）。
+  * **操作列與頂部對齊**：手機單窗格顯示內層 `TopAppBar`（含返回、編輯與刪除，`windowInsets = 0`）；平板雙窗格不顯示重複內層 `TopAppBar`，改將編輯與刪除按鈕整合至基本資訊卡標題列右側，與左側清單頂部齊平。
+  1. **筆記基本資訊卡**：標題、鎖頭圖示（僅 `isPrivate && isBiometricEffective`）、建立時間、備註（附一鍵複製＋長按複製），平板雙窗格於標題列右側提供編輯與刪除（經 `DeleteConfirmDialog` 確認）。
   2. **取樣結果與設定卡（優先顯示）**：等寬高對比 `sampledMessage`（附一鍵複製＋長按複製）、取樣起始（0～99）與取樣長度（1～99，空白或 0 預設 8）輸入框與 Filled「取樣」按鈕，取樣後自動加密回存。
   3. **原文與雜湊轉換卡（可摺疊）**：已有雜湊結果時預設摺疊；展開後顯示目前演算法、原文輸入框、`FilledTonalButton`「轉換」與等寬雜湊結果卡（附一鍵複製），轉換後自動加密回存。
 
