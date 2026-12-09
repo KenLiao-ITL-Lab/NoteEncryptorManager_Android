@@ -76,16 +76,18 @@ flowchart TD
 
 ---
 
-### 需求 3：筆記清單下方顯示未開啟身份辨識提示
+### 需求 3：筆記清單顯示未開啟身份辨識提示
 
 * **適用畫面**：[NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)
 * **顯示條件**：當 `isBiometricEffective == false`（App 尚未開啟身份辨識功能，或系統未設定）。
-* **畫面規格**：
+* **畫面規格（現行 v1.0 實作）**：
   * 於筆記清單畫面底部（位於 `MainBottomNavigationBar` 上方、固定於清單區域底部）顯示提示訊息：**「尚未設定或開啟身份辨識」**。
   * **點擊互動**：點擊該提示列可直接切換底部導覽至「**設定**（`MainBottomNavigationItem.Setting`）」分頁，方便使用者立即開啟。
   * 無論筆記清單為空或已有多筆資料皆應清楚可見，且不可遮擋 `LazyColumn` 最下方卡片的閱讀與點擊。
   * 視覺上使用柔和提示色（例如 `MaterialTheme.colorScheme.surfaceVariant` 底色搭配 `onSurfaceVariant` 文字與資訊圖示），兼顧淺色與深色主題。
   * 當 `isBiometricEffective == true` 時隱藏該提示條。
+* **新版 UI/UX 銜接規劃（詳見 [07_tablet-adaptive-ui-spec.md](./07_tablet-adaptive-ui-spec.md)）**：
+  * 單一 Activity 與兩大分頁重構後，此提示將移至筆記清單**頂部**輕量 Banner，點擊直接開啟設定（手機進入設定子頁、平板開啟設定 Modal Dialog）；另於雙窗格架構下新增切離筆記分頁與 App `ON_STOP` 進入背景時之自動重新上鎖保護。
 
 ---
 

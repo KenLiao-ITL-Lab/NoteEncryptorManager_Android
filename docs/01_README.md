@@ -35,6 +35,6 @@
 | [04_data-and-security.md](./04_data-and-security.md) | Room 資料表結構、DataStore 設定鍵值、欄位加密機制、雜湊取樣演算法與生物辨識實作 |
 | [05_development-guide.md](./05_development-guide.md) | 開發環境設定、常用 Gradle 指令、Room 升版流程、測試與 Antigravity CLI（`agy`）協作規範 |
 | [06_biometric-reminder-spec.md](./06_biometric-reminder-spec.md) | 系統身份辨識提醒與狀態一致性功能規格與實作對照（已實作） |
-| [07_tablet-adaptive-ui-spec.md](./07_tablet-adaptive-ui-spec.md) | 平板與大螢幕自適應 UI 規劃規格書（規劃中） |
+| [07_tablet-adaptive-ui-spec.md](./07_tablet-adaptive-ui-spec.md) | 手機與平板 UI/UX 重新設計暨自適應規格書（v2.0 已定案，待實作） |
 | [08_ui-viewmodel-review.md](./08_ui-viewmodel-review.md) | UI 元件與 ViewModel 健檢問題清單、風險分級與修復追蹤（15 / 15 已完成） |
 | [AGENTS.md](../AGENTS.md) | Antigravity 專案指引、常用指令與安全紅線規範 |

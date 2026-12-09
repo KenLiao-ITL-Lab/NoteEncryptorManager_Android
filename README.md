@@ -42,7 +42,7 @@
 * [04 - 資料結構與安全設計](./docs/04_data-and-security.md)
 * [05 - 開發與維護指南](./docs/05_development-guide.md)
 * [06 - 系統身份辨識提醒功能規格](./docs/06_biometric-reminder-spec.md)
-* [07 - 平板與大螢幕自適應 UI 規劃規格](./docs/07_tablet-adaptive-ui-spec.md)
+* [07 - 手機與平板 UI/UX 重新設計暨自適應規格](./docs/07_tablet-adaptive-ui-spec.md)
 * [08 - UI 與 ViewModel 健檢問題清單](./docs/08_ui-viewmodel-review.md)
 * [Antigravity 專案指引](./AGENTS.md)
 

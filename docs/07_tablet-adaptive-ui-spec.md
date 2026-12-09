@@ -1,164 +1,225 @@
-# 平板與大螢幕自適應 UI 規劃規格書
+# 手機與平板 UI/UX 重新設計暨自適應規格書
 
-本文件規劃 **NoteEncryptorManager（密語訊息筆記簿）** 支援平板、折疊機與大螢幕視窗的自適應介面設計與分階段實作方案，同時配合 Android 17（`targetSdk = 37`）對大螢幕裝置強制允許任意縮放與旋轉的平台規範。
+本文件定義 **NoteEncryptorManager（密語訊息筆記簿）** 全面重整後的手機與平板統一 UI/UX 規格、單一 Activity 架構、Material 3 Adaptive 自適應版面、雙窗格生物辨識保護邊界，以及視覺與回饋系統設計，作為後續分階段實作與驗收之單一依據。
 
-> 規格版本：v1.0（規劃中）｜建立日期：2026-11-26
-
----
-
-## 1. 背景與設計原則
-
-### 1.1 現況痛點
-* **導覽列拉伸**：[MainActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/MainActivity.kt) 目前固定使用底部 [MainBottomNavigationBar.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationBar.kt)，在平板橫向或寬視窗下導覽按鈕過度分散且占用垂直空間。
-* **單欄過度拉伸**：[NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、[SettingScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/SettingScreen.kt) 與 [EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt) 皆以 `fillMaxWidth()` 單欄呈現，在 8～12 吋平板上表單、輸入框與卡片寬度過長，降低可讀性與操作效率。
-* **雙欄空間未利用**：[ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt) 與 [DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt) 採上下堆疊排版，在寬螢幕仍需垂直捲動才能同時檢視輸入與輸出或筆記資訊與取樣區塊。
-* **多 Activity 跳轉限制**：點擊筆記卡片會以 `Intent` 開啟全螢幕 `DetailActivity`，在平板上無法直接於清單旁預覽詳細內容。
-
-### 1.2 核心設計原則
-1. **以 `WindowSizeClass` 取代裝置類型判斷**：依當下視窗實際寬度（支援分割視窗、自由視窗與折疊機展開）動態切換版面，不使用硬編碼螢幕尺寸或鎖定螢幕方向。
-2. **分階段漸進導入**：
-   * **階段一**：保留現有三個 Activity 架構，導入自適應導覽列與各畫面寬螢幕排版（風險低、見效快）。
-   * **階段二（選配進階）**：導入 Material 3 `ListDetailPaneScaffold` 實作「筆記清單＋詳細頁」雙窗格體驗，同時嚴格維護生物辨識加密邊界。
-3. **不削弱安全與驗證機制**：任何大螢幕排版或雙窗格切換皆不可在通過生物辨識前暴露密語筆記（`isPrivate && isBiometricEffective`）之解密明文。
+> 規格版本：v2.0（設計已定案，待實作）｜建立日期：2026-11-26｜最後更新：2026-12-09
 
 ---
 
-## 2. 視窗斷點定義（WindowSizeClass）
+## 1. 設計目標與核心決策
 
-採用 Material 3 Adaptive 定義之寬度級距（`WindowWidthSizeClass`）：
+### 1.1 改版目標
+1. **手機與平板統一體驗**：以單一資訊架構、設計語言與操作動線覆蓋手機、折疊機與平板，並完整符合 Android 17（`targetSdk = 37`）對大螢幕強制支援任意縮放與旋轉的平台行為。
+2. **聚焦高頻操作**：以「筆記瀏覽與取樣」作為核心首頁，讓取樣結果與一鍵複製成為視覺焦點，降低日常操作點擊數與捲動距離。
+3. **嚴守 KISS 與 SOLID 設計原則**：依 [05_development-guide.md](./05_development-guide.md) 規範，維持單一職責（純 UI Composable、ViewModel 狀態、Repository 資料存取清晰分離）、介面隔離（僅傳遞元件所需狀態與回呼）與簡潔可測試架構。
 
-| 寬度級距 | 寬度條件 | 典型裝置／情境 | 導覽呈現 | 內容排版策略 |
-| :--- | :---: | :--- | :--- | :--- |
-| **Compact** | `< 600dp` | 手機直向、窄分割視窗 | 底部 `NavigationBar` | 單欄垂直排版（維持現行體驗） |
-| **Medium** | `600dp ~ 839dp` | 折疊機展開、小型平板直向、半寬分割視窗 | 左側 `NavigationRail` | 2 欄卡片格狀、轉換器左右並排、表單置中限寬 |
-| **Expanded** | `≥ 840dp` | 一般／大型平板橫向、桌面視窗模式 | 左側 `NavigationRail`（可選配標籤展開） | 多欄卡片格狀、詳細頁／編輯頁左右雙欄、表單置中限寬 |
+### 1.2 已定案之核心架構決策
+* **單一 Activity 架構**：整合至 `MainActivity`（保留繼承 `FragmentActivity` 以支援 `BiometricPrompt`），取代現行獨立的 `DetailActivity` 與 `EditorActivity`。
+* **精簡主導覽（2 大分頁＋獨立設定入口）**：主導覽僅保留 **「筆記（預設首頁）」** 與 **「轉換（第二主分頁）」**；低頻的 **「設定」** 移至頂部 `TopAppBar` 右上角（平板側邊 `NavigationRail` 亦可快速開啟）。
+* **視窗斷點驅動（`WindowWidthSizeClass`）**：不硬判裝置類型，一律依 `currentWindowAdaptiveInfo()` 動態切換單窗格／雙窗格與全螢幕／Modal Dialog 容器。
+* **雙路徑新增筆記**：同時支援「筆記首頁 FAB（＋新增筆記）」與「轉換頁另存為筆記（自動帶入原文與雜湊）」。
+
+---
+
+## 2. 資訊架構與跨螢幕導覽
+
+### 2.1 視窗斷點與容器策略
+
+| 畫面／元件 | Compact（`< 600dp`）手機直向 | Medium（`600dp ~ 839dp`）折疊機／小平板／半寬分割 | Expanded（`≥ 840dp`）大平板／桌面視窗 |
+| :--- | :--- | :--- | :--- |
+| **主導覽列** | 底部 `NavigationBar`（筆記／轉換） | 左側 `NavigationRail`（筆記／轉換＋設定入口） | 左側 `NavigationRail`（筆記／轉換＋設定入口） |
+| **筆記清單 ＋ 詳細頁** | 單窗格：清單點擊滑入詳細頁，返回鍵退回清單 | 單窗格（可套用限寬／2 欄清單卡片，點擊切入詳細頁） | **List-Detail 雙窗格**：左清單（選中高亮）＋ 右詳細／取樣並排 |
+| **新增／編輯筆記** | 全螢幕子頁面（附返回／儲存 TopAppBar） | 置中 **Modal Dialog**（限寬 `560dp ~ 640dp`） | 置中 **Modal Dialog**（限寬 `560dp ~ 640dp`） |
+| **設定** | 全螢幕子頁面（附返回 TopAppBar） | 置中 **Modal Dialog**（限寬 `560dp ~ 640dp`） | 置中 **Modal Dialog**（限寬 `560dp ~ 640dp`） |
+| **快速轉換器** | 單欄垂直捲動（含 `imePadding()`） | 左右雙欄並排（含 `imePadding()`） | 左右雙欄並排（含 `imePadding()`） |
 
 ```mermaid
-flowchart LR
-    Win["currentWindowAdaptiveInfo()\n視窗寬度判斷"] --> C["Compact (< 600dp)\n底部 NavigationBar + 單欄"]
-    Win --> M["Medium (600dp ~ 839dp)\n左側 NavigationRail + 格狀 / 雙欄轉換器"]
-    Win --> E["Expanded (>= 840dp)\n左側 NavigationRail + 雙欄詳細與編輯 / 選配 List-Detail"]
+flowchart TD
+    Main["MainActivity (FragmentActivity)\nNavigationSuiteScaffold"] --> NotesTab["主分頁 1（預設首頁）：筆記"]
+    Main --> ConvertTab["主分頁 2：轉換"]
+    Main --> SettingEntry["TopAppBar / Rail 設定入口"]
+
+    NotesTab --> ListDetail["ListDetailPaneScaffold\n手機：單窗格切頁｜平板 Expanded：左清單＋右詳細並排"]
+    NotesTab --> FabCreate["FAB（＋新增筆記）"]
+    ConvertTab --> SaveAsNote["另存為筆記（帶入原文＋雜湊）"]
+
+    FabCreate --> EditorContainer["新增／編輯表單\n手機：全螢幕子頁｜平板：Modal Dialog"]
+    SaveAsNote --> EditorContainer
+    ListDetail -- "編輯按鈕" --> EditorContainer
+    SettingEntry --> SettingContainer["設定畫面\n手機：全螢幕子頁｜平板：Modal Dialog"]
 ```
 
 ---
 
-## 3. 相依套件規劃
+## 3. 各畫面詳細 UI/UX 規格
 
-所有新增依賴應集中宣告於 [gradle/libs.versions.toml](../gradle/libs.versions.toml)，搭配現行 Jetpack Compose BOM（`2025.06.00`）或官方穩定版本：
+### 3.1 筆記首頁與清單窗格（Notes List）
+* **頂部導覽列（`TopAppBar`）**：顯示標題「密語訊息筆記簿」（或「筆記」），右側配置設定圖示按鈕（點擊開啟設定子頁或設定 Dialog）。
+* **未開啟身份辨識提示 Banner（調整原 [06_biometric-reminder-spec.md](./06_biometric-reminder-spec.md) 需求 3 位置）**：
+  * 當 `isBiometricEffective == false` 時，於清單**頂部**顯示柔和色彩的輕量橫幅（資訊圖示＋「尚未設定或開啟身份辨識」＋右側箭頭／動作引導）。
+  * 點擊橫幅**直接開啟設定**（手機進入設定子頁、平板開啟設定 Dialog），開啟完成後自動隱藏。
+* **清單內容**：
+  * 本階段**不新增搜尋或篩選列**，保持清單純淨專注。
+  * 每筆卡片維持穩定 `key = { it.id }`，顯示鎖頭圖示（僅在 `note.isPrivate && isBiometricEffective` 時顯示）、單行標題、建立時間、最多兩行備註預覽，以及右上角選單（編輯／刪除）。
+  * **平板 Expanded 雙窗格**：目前於右側開啟之筆記卡片呈現選中高亮外框／背景（`secondaryContainer` 或 `primary` 邊框），清楚標示目前焦點。
+* **空狀態與 FAB**：
+  * 無筆記時顯示空狀態說明引導新增。
+  * 右下角提供 Material 3 `FloatingActionButton`（`＋` 新增筆記），直接開啟空白新增表單（不強制先經過轉換器）。
 
-| 套件座標 | 用途 | 適用階段 |
-| :--- | :--- | :---: |
-| `androidx.compose.material3.adaptive:adaptive` | 提供 `currentWindowAdaptiveInfo()` 與 `WindowSizeClass` | 階段一 |
-| `androidx.compose.material3:material3-adaptive-navigation-suite` | 提供 `NavigationSuiteScaffold`，自動切換底部導覽與側邊導覽列 | 階段一 |
-| `androidx.compose.material3.adaptive:adaptive-layout` | 提供 `ListDetailPaneScaffold` 等雙窗格版面容器 | 階段二 |
-| `androidx.compose.material3.adaptive:adaptive-navigation` | 提供 `rememberListDetailPaneScaffoldNavigator()` 窗格導覽與返回鍵整合 | 階段二 |
+### 3.2 筆記詳細與取樣窗格（Note Detail）
+* **未選取空狀態（僅平板雙窗格）**：右側尚未選取任何筆記時，顯示圖示與引導文字（「請從左側選擇一筆筆記，或點擊新增建立密語筆記」）。
+* **頂部操作列**：
+  * 手機單窗格顯示返回按鈕；平板雙窗格不需返回按鈕。
+  * 右側提供「編輯」與「刪除」動作按鈕（刪除須經 `DeleteConfirmDialog` 確認；若為密語筆記且 `isBiometricEffective`，刪除確認後依規則驗證或依目前解鎖狀態安全處理）。
+* **三段式獨立卡片（依日常使用頻率由高至低排序）**：
+  1. **卡片一：筆記基本資訊卡**
+     * 顯示標題、密語保護徽章／鎖頭（僅 `isPrivate && isBiometricEffective`）、建立時間與備註內容。
+     * 備註區提供右上角明確的「複製」圖示按鈕（同時保留長按複製），點擊後以 `Snackbar` 提示「已複製到剪貼簿」。
+  2. **卡片二：取樣結果與取樣設定卡（高頻操作焦點）**
+     * 上半部以**等寬字體（`FontFamily.Monospace`）＋高對比容器（`surfaceContainerHighest`）**突顯 `sampledMessage`，右上角附明確一鍵「複製」圖示按鈕（並保留長按複製）。
+     * 下半部配置「取樣起始（0～99）」與「取樣長度（1～99，空白或 0 預設 8）」輸入欄位，搭配 Filled **「取樣」** 主按鈕，取樣後自動加密回存資料庫。
+     * 若該筆筆記尚無雜湊輸出（`output` 為空，例如直接從 FAB 新增的純筆記），顯示提示並引導使用者於下方展開轉換卡計算雜湊。
+  3. **卡片三：原文與雜湊轉換卡（可摺疊區塊）**
+     * **預設狀態**：若該筆筆記已有雜湊結果（`output.isNotBlank()`），預設為**摺疊**以保持畫面精簡；若尚無雜湊結果則**自動展開**。
+     * **展開內容**：顯示目前系統使用中的雜湊演算法標籤、原文輸入框（`KeyboardType.Text`）、Filled／Tonal **「轉換」** 按鈕，以及等寬字體的完整雜湊結果（附一鍵「複製」圖示按鈕與長按複製）；轉換完成後自動回存資料庫。
+* **鍵盤與載入狀態**：內容區套用 `imePadding()`；進行轉換／取樣運算期間顯示 `LoadingDialog`。
 
----
+### 3.3 新增／編輯筆記表單（Note Editor）
+* **雙路徑進入**：
+  * **從筆記首頁 FAB 新增**：`id = 0L`，原文與雜湊結果預設為空，允許使用者先建立標題與備註。
+  * **從轉換頁「另存為筆記」新增**：`id = 0L`，自動帶入轉換頁的原文與雜湊結果；儲存完成後清空轉換頁輸入與結果並以 `Snackbar` 提示。
+  * **從清單選單或詳細頁編輯**：載入既有筆記（保留原始 `timeDesc` 及既有的原文、雜湊與取樣設定），以 `NoteInfoUpdate` 執行局部更新。
+* **容器與排版**：
+  * **手機（Compact）**：全螢幕子頁面，頂部 `TopAppBar` 含返回按鈕與 Filled／Text「儲存」動作。
+  * **平板（Medium / Expanded）**：置中 **Modal Dialog**（`widthIn(max = 600.dp)`），頂部顯示「新增筆記」或「編輯筆記」標題與關閉按鈕，底部提供「取消」與 Filled「儲存」按鈕。
+* **表單欄位**：
+  * 標題（單行）、身份辨識保護 `Switch`（若 `isBiometricEffective == false` 則反灰禁用，點擊顯示「請先至設定選單開啟身份辨識功能」提示，並於編輯舊筆記時維持原 `isPrivate` 值不被覆寫）、備註。
+  * 若存在原文或雜湊內容，於下方以唯讀等寬字體卡片顯示（支援一鍵複製與長按複製）；若為 FAB 建立的純筆記且原文／密文皆為空，則可省略或精簡顯示唯讀區。
+* **寫入同步**：維持防重入（`isSaving`）與等待資料庫非同步寫入完成後才關閉表單並刷新清單／詳細頁之機制。
 
-## 4. 階段一規格：自適應導覽與寬螢幕版面
+### 3.4 快速轉換器（Converter）
+* **頂部演算法徽章**：於畫面頂部顯示目前使用中的雜湊演算法 `AssistChip`（例如 `演算法：SHA-256`），點擊直接開啟設定畫面／Dialog 切換。
+* **版面配置**：
+  * **Compact（`< 600dp`）**：單欄垂直捲動（輸入框 → Filled「轉換」主按鈕 → 等寬字體結果卡（右上附一鍵複製按鈕）→ 次要動作列「複製／另存為筆記／清除」）。
+  * **Medium / Expanded（`≥ 600dp`）**：左右雙欄並排（左欄：輸入框＋「轉換」主按鈕；右欄：等寬字體結果卡＋「複製／另存為筆記／清除」按鈕列），兩欄高度齊平並套用 `imePadding()`。
 
-### 4.1 主畫面導覽容器（`MainActivity`）
-* **異動檔案**：[MainActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/MainActivity.kt)、[MainBottomNavigationBar.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationBar.kt)
-* **規格**：
-  * 將 `MainActivity` 外層的 `Scaffold(bottomBar = ...)` 改為 `NavigationSuiteScaffold`。
-  * 沿用 [MainBottomNavigationItem.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationItem.kt) 的三個分頁項目與 `currentDestination?.hasRoute(item::class)` 選中比對邏輯，切換分頁時同步呼叫 `keyboardManager?.hide()`。
-  * Compact 維持底部導覽列；Medium 與 Expanded 自動顯示左側 `NavigationRail`，確保 `MainRoute` 內容區可取得完整垂直空間。
-
-### 4.2 訊息轉換器（`ConverterScreen`）
-* **異動檔案**：[ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt)
-* **Compact（`< 600dp`）**：維持現行單欄垂直捲動排版。
-* **Medium / Expanded（`≥ 600dp`）**：
-  * 改為左右雙欄 `Row(horizontalArrangement = Arrangement.spacedBy(24.dp))`：
-    * **左欄（`weight(1f)`）**：原文輸入框（`OutlinedTextField`）＋「轉換」按鈕。
-    * **右欄（`weight(1f)`）**：雜湊結果卡（`ContentTextCard`）＋「複製／儲存／清除」功能按鈕群組。
-  * 取消單一寫死 `height(200.dp)`，改用 `heightIn(min = 200.dp, max = 360.dp)` 或依可用高度比例配置，並加上 `Modifier.imePadding()` 避免軟鍵盤遮擋按鈕。
-
-### 4.3 筆記清單（`NoteListScreen`）
-* **異動檔案**：[NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)
-* **Compact（`< 600dp`）**：維持現行單欄 `LazyColumn`。
-* **Medium / Expanded（`≥ 600dp`）**：
-  * 清單非空時改用 `LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 320.dp))`，搭配 `horizontalArrangement = Arrangement.spacedBy(16.dp)` 與 `verticalArrangement = Arrangement.spacedBy(16.dp)`，並維持穩定 `key = { it.id }`。
-  * 底部「尚未設定或開啟身份辨識」提示條（需求 3）外層置中並限制最大寬度（`widthIn(max = 640.dp)`），維持點擊跳轉「設定」分頁的互動行為。
-
-### 4.4 設定頁（`SettingScreen`）
-* **異動檔案**：[SettingScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/SettingScreen.kt)
-* **規格**：
-  * 維持外層垂直捲動，並於外層加入水平置中容器搭配 `Modifier.widthIn(max = 640.dp)`。
-  * 確保演算法下拉選單卡片、生物辨識開關卡片與「儲存／重置」按鈕列在大螢幕維持均衡比例，不橫向過度拉伸。
-
-### 4.5 筆記詳細與取樣頁（`DetailActivity`）
-* **異動檔案**：[DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt)
-* **Compact / Medium（`< 840dp`）**：維持現行單欄上下捲動，Medium 寬度下外層套用 `widthIn(max = 720.dp)` 水平置中。
-* **Expanded（`≥ 840dp`）**：
-  * 標題列（`TitleFuncButtons`）保留於頂部，下方 `DetailTable` 改為左右雙欄 `Row(horizontalArrangement = Arrangement.spacedBy(24.dp))`：
-    * **左欄（`weight(0.42f)`，獨立垂直捲動）**：`NoteInfoDetailTable`（鎖頭圖示、標題、建立時間與長按可複製之備註內容）。
-    * **右欄（`weight(0.58f)`，獨立垂直捲動）**：`SimpleTable`（轉換器區塊與取樣設定區塊）。
-  * 內容區補上 `Modifier.imePadding()`，確保輸入取樣起點／長度或修改原文時軟鍵盤不遮擋操作按鈕。
-
-### 4.6 筆記新增／編輯頁（`EditorActivity`）
-* **異動檔案**：[EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt)
-* **Compact / Medium（`< 840dp`）**：維持單欄垂直捲動，Medium 寬度下套用 `widthIn(max = 680.dp)` 水平置中。
-* **Expanded（`≥ 840dp`）**：
-  * 採左右雙欄配置（或選擇性維持 `widthIn(max = 720.dp)` 單欄居中）：
-    * **左欄（`weight(1f)`）**：時間戳記、標題輸入框、身份辨識保護 `Switch` 與備註輸入框。
-    * **右欄（`weight(1f)`）**：唯讀原文卡片與雜湊密文卡片（`ContentTextCard`，長按可複製）。
-  * 內容區補上 `Modifier.imePadding()`。
-
-### 4.7 共用邊距與多尺寸預覽
-* 建立共用自適應輔助模組（建議路徑：`ui/adaptive/AdaptiveLayoutConfig.kt`），依 `WindowWidthSizeClass` 提供統一的水平邊距（Compact `16.dp`、Medium `24.dp`、Expanded `32.dp`）與欄間距，取代所有畫面共用單一 `R.dimen.screen_table_padding`（`16dp`）。
-* 於主要畫面新增 `@PreviewScreenSizes` 預覽，方便開發階段一次檢視手機直向、橫向、折疊機與平板畫面。
+### 3.5 設定畫面（Settings）
+* **容器**：手機為全螢幕子頁面（附返回 `TopAppBar`）；平板（Medium / Expanded）為置中 **Modal Dialog**（`widthIn(max = 560.dp)`，右上附關閉按鈕）。
+* **雜湊演算法設定（即時自動儲存）**：
+  * 改用 Material 3 `SingleChoiceSegmentedButtonRow` 直接呈現 `SHA-256` 與 `SHA-512` 兩選項。
+  * **點選即自動儲存**至 DataStore 並重建 `HashTools`，同時以 `Snackbar` 提示已切換演算法（移除原「儲存／重置」雙按鈕，消除與生物辨識開關互動不一致的問題）。
+  * 下方保留簡短輔助說明：「演算法變更僅影響後續新執行的雜湊轉換」。
+* **生物辨識驗證開關**：
+  * 完整保留現行安全流程：硬體支援檢查 → 未登錄引導系統設定 Dialog → 關閉前查詢 `countPrivateNotes()` 若 `> 0` 先彈出確認 Dialog（保留既有 `is_private` 標記）→ 通過 `BiometricPrompt` 後生效。
 
 ---
 
-## 5. 階段二規格（選配進階）：筆記清單＋詳細頁雙窗格（List-Detail）
+## 4. 密語筆記與生物辨識保護邊界（雙窗格安全規格）
 
-若希望在平板上點擊筆記後無須切換全螢幕 Activity，而是於左側保留筆記清單、右側即時顯示筆記詳細與取樣畫面，可於階段一完成後進行以下架構升級：
+整合為單一 Activity 與平板 List-Detail 雙窗格後，必須嚴格遵守以下安全狀態機，防止任何明文殘留或繞過驗證：
 
-### 5.1 畫面與架構調整
-1. **抽離可嵌入之詳細頁 Composable**：將 `DetailActivity` 內之 `DetailScreen` 與相關狀態綁定抽離為獨立可重用 Composable（搭配 `DetailViewModel`），供 `MainRoute` 內的 `ListDetailPaneScaffold` 直接承載。
-2. **雙窗格導覽行為**：
-   * **Compact / Medium（單窗格）**：點擊清單項目後切換至 Detail 窗格，系統返回鍵退回清單窗格（與現行體驗一致）。
-   * **Expanded（雙窗格並排）**：左側顯示筆記清單（支援選中項目高亮外框），右側顯示選中筆記的詳細與取樣畫面；尚未選取任何筆記時顯示空狀態引導提示。
-3. **編輯頁定位**：建議 `EditorActivity` 維持獨立 Activity（套用階段一的寬度上限或雙欄排版），完成編輯回傳 `RESULT_OK` 後同時刷新左側清單與右側已開啟的詳細資訊，避免編輯暫存狀態污染清單狀態。
+```mermaid
+stateDiagram-v2
+    [*] --> Idle: 未選取筆記
+    Idle --> Unlocked: 點擊一般筆記 或 !isBiometricEffective
+    Idle --> LockedPlaceholder: 點擊密語筆記 (isPrivate && isBiometricEffective)
 
-### 5.2 安全與生物辨識邊界規範（必要防護）
-結合 [06_biometric-reminder-spec.md](./06_biometric-reminder-spec.md) 的安全規則，雙窗格實作必須嚴守以下紅線：
+    Unlocked --> LockedPlaceholder: 切換點擊另一筆密語筆記（立即清空舊內容）
+    Unlocked --> LockedPlaceholder: 切離筆記分頁 或 App ON_STOP（若目前為密語筆記）
+    Unlocked --> Idle: 刪除目前檢視中的筆記
 
-1. **禁止未驗證預覽**：使用者在左側點擊 `note.isPrivate && isBiometricEffective` 的密語筆記時，右側 Detail 窗格**必須先清空或切換至鎖定佔位狀態**，嚴禁殘留前一筆筆記或提早載入該筆解密內容；僅於 `BiometricPrompt` 回傳 `AuthenticationSuccess` 後，才允許呼叫 `DetailViewModel` 載入並解密該筆資料。
-2. **離頁與背景保護**：使用者切換至「轉換」或「設定」分頁後再切回「筆記」分頁，或系統於背景移除生物辨識觸發自動關閉（需求 5）時，右側窗格應同步更新鎖頭狀態；若原開啟為密語筆記且使用者選擇離開，建議清空已解鎖之選取狀態或要求重新驗證。
-3. **刪除聯動**：若使用者透過左側卡片選單刪除了目前右側正在檢視的筆記，刪除完成後須立即清空右側詳細狀態並回到未選取佔位畫面。
+    LockedPlaceholder --> BiometricPrompt: 自動觸發（點擊時）或 手動點擊「重新驗證」
+    BiometricPrompt --> Unlocked: AuthenticationSuccess（才載入解密內容）
+    BiometricPrompt --> LockedPlaceholder: 驗證取消 / 失敗（停留鎖定畫面）
+```
 
----
-
-## 6. 預計影響的模組與檔案
-
-| 階段 | 檔案 | 預計異動重點 |
-| :---: | :--- | :--- |
-| 階段一 | [gradle/libs.versions.toml](../gradle/libs.versions.toml)、[app/build.gradle.kts](../app/build.gradle.kts) | 加入 Material 3 Adaptive 與 Navigation Suite 套件依賴 |
-| 階段一 | `ui/adaptive/AdaptiveLayoutConfig.kt`（新增） | 封裝 `WindowWidthSizeClass` 讀取、響應式水平邊距與版面模式判斷 |
-| 階段一 | [MainActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/MainActivity.kt)、[MainBottomNavigationBar.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationBar.kt) | 改用 `NavigationSuiteScaffold`，支援 Compact 底部導覽與 Medium／Expanded 左側 `NavigationRail` |
-| 階段一 | [ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt) | `≥ 600dp` 切換左右雙欄排版、調整彈性高度與 `imePadding()` |
-| 階段一 | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt) | `≥ 600dp` 切換 `LazyVerticalGrid` 自適應多欄卡片與提示條置中限寬 |
-| 階段一 | [SettingScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/SettingScreen.kt) | 加入最大寬度 `640.dp` 水平置中容器 |
-| 階段一 | [DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt) | `≥ 840dp` 切換雙欄並排（基本資訊卡＋轉換取樣卡）並補上 `imePadding()` |
-| 階段一 | [EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt) | 加入表單最大寬度限制／雙欄排版與 `imePadding()` |
-| 階段二 | [MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt)、[DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt) | 抽離 `DetailScreen` 並整合 `ListDetailPaneScaffold` 與生物辨識解鎖邊界控制 |
+### 必要安全規則
+1. **立即遮罩、絕不預先解密**：點選密語筆記（`isPrivate && isBiometricEffective`）的瞬間，右側 Detail 窗格（或手機詳細頁）立即切換為**「已鎖定佔位畫面」**（僅顯示鎖頭圖示、筆記標題、提示文字與「重新驗證」按鈕，不呼叫 `getNoteInfoById` 也不殘留前一筆資料），同時觸發 `BiometricPrompt`。
+2. **驗證失敗／取消之優雅降級**：使用者取消或驗證失敗時，停留在鎖定佔位畫面，方便隨時點擊「重新驗證」重試，不出現白屏或退回上一筆筆記。
+3. **自動重新上鎖（切離分頁與進背景）**：
+   * 使用者切換至「轉換」分頁時，若目前選取的筆記為密語筆記，立即清除記憶體中已解密的詳細狀態並切回鎖定佔位（或清除已解鎖旗標）。
+   * App 觸發 `Lifecycle.Event.ON_STOP` 進入背景時，同樣自動重設已解鎖的密語筆記狀態；返回前台後需重新驗證方可檢視。
+4. **刪除與系統移除聯動**：
+   * 透過左側清單選單刪除目前右側正檢視的筆記時，刪除完成後立即清空右側詳細狀態回到空狀態。
+   * 維持 [06_biometric-reminder-spec.md](./06_biometric-reminder-spec.md) 需求 5：系統取消身份辨識時，於 `ON_RESUME` 自動關閉 App 設定、彈出提示 Dialog，並同步隱藏左右兩側所有鎖頭圖示與顯示清單頂部未開啟提示 Banner。
 
 ---
 
-## 7. 驗收標準與測試規劃（Acceptance Criteria）
+## 5. 視覺設計系統、色彩與回饋規範
 
-### 7.1 版面與互動驗收
-* **AC-1（導覽自適應）**：於手機直向（`< 600dp`）顯示底部導覽列；切換至平板或橫向寬視窗（`≥ 600dp`）自動切換為左側 `NavigationRail`，且目前分頁選中狀態正確保留。
-* **AC-2（各畫面平板排版）**：
-  * `ConverterScreen` 於 `≥ 600dp` 正確呈現左右雙欄，且所有操作按鈕無裁切。
-  * `NoteListScreen` 於 `≥ 600dp` 以多欄格狀顯示筆記卡片，旋轉或調整視窗寬度時不遺失捲動鍵值與資料。
-  * `SettingScreen` 於平板居中限寬顯示，下拉選單與開關操作正常。
-  * `DetailActivity` 與 `EditorActivity` 於 `≥ 840dp` 正確以雙欄／限寬呈現，旋轉螢幕後未儲存之輸入與編輯內容不遺失。
-* **AC-3（Edge-to-Edge 與軟鍵盤）**：於 API 37 模擬器開啟手勢導覽列與三鍵導覽列，並於分割視窗與平板橫向叫出軟鍵盤，確認 `ConverterScreen`、`DetailActivity`、`EditorActivity` 最下方輸入框與按鈕均未被遮擋。
-* **AC-4（API 37 生物辨識與安全回歸）**：於 API 37 平板／折疊機模擬器完整實測啟用／關閉生物辨識、鎖定筆記檢視／編輯／刪除、`ACTION_BIOMETRIC_ENROLL` 跳轉與系統取消自動關閉流程；若導入階段二雙窗格，須額外驗證未通過生物辨識前右側窗格絕不顯示密語筆記內容。
+### 5.1 Material 3 按鈕與元件階層
+* **主要動作（Primary）**：新增筆記 FAB（`FloatingActionButton`）、轉換、取樣、儲存 → 使用 `Button`（Filled）或 `FilledTonalButton`。
+* **次要動作（Secondary）**：複製、另存為筆記、取消、重試驗證 → 使用 `OutlinedButton` 或 `TextButton`。
+* **一鍵複製按鈕**：所有密文、取樣結果與備註卡片右上角均提供 `IconButton`（複製圖示＋明確無障礙描述），並保留長按複製行為。
+* **密文／取樣文字樣式**：統一採用 `FontFamily.Monospace`、較高行高與高對比表面色（`MaterialTheme.colorScheme.surfaceContainerHighest`），提升密碼與雜湊字元辨識度（如 `0/O`、`1/l/I`）。
 
-### 7.2 測試工具與自動化建議
-* **靜態預覽**：所有修改之畫面加上 `@PreviewScreenSizes` 檢視不同寬高比。
-* **實機／模擬器驗證**：使用 Android Studio **Resizable Emulator**（切換 Phone / Foldable / Tablet）搭配 API 37 系統映像檔進行縮放、旋轉與分割視窗實測。
-* **儀器測試擴充**：於 [AppUiFlowInstrumentedTest.kt](../app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/AppUiFlowInstrumentedTest.kt) 補充不同視窗尺寸（或橫向狀態）下之導覽切換與核心流程測試，並確保原有單元測試（`./gradlew testDebugUnitTest`）與 Lint（`./gradlew lintDebug`）全數通過。
+### 5.2 色彩方案（[Color.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Color.kt)、[Theme.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Theme.kt)）
+* 維持支援 Android 12+ 系統 **Dynamic Color**（`dynamicColor = true`）。
+* 將預設 Fallback 配色由範本紫色改為沉穩、具安全工具識別度的 **深青藍（Slate / Deep Teal）** 淺色與深色配對，兼顧深色模式文字與邊框對比度。
+
+### 5.3 回饋元件
+* 一般操作提示（已複製到剪貼簿、演算法已切換、筆記已儲存／已刪除、編輯頁未開啟身份辨識提醒）統一使用 Material 3 **`SnackbarHost` / `Snackbar`**。
+* 系統級非同步生物辨識錯誤或硬體不支援訊息可視情境使用 `Snackbar` 或 `Toast`，確保不會被 Modal Dialog 遮擋。
+
+---
+
+## 6. 相依套件與架構異動盤點
+
+### 6.1 新增套件（集中宣告於 [gradle/libs.versions.toml](../gradle/libs.versions.toml)）
+
+| 套件座標 | 用途 |
+| :--- | :--- |
+| `androidx.compose.material3.adaptive:adaptive` | `currentWindowAdaptiveInfo()` 與 `WindowWidthSizeClass` 斷點判斷 |
+| `androidx.compose.material3.adaptive:adaptive-layout` | `ListDetailPaneScaffold` 雙窗格容器 |
+| `androidx.compose.material3.adaptive:adaptive-navigation` | `rememberListDetailPaneScaffoldNavigator()` 窗格導覽與返回鍵整合 |
+| `androidx.compose.material3:material3-adaptive-navigation-suite` | `NavigationSuiteScaffold`（底部 `NavigationBar` ↔ 左側 `NavigationRail` 自動切換） |
+| `androidx.compose.material:material-icons-extended`（或自備精簡向量圖示） | 複製、展開／收合、新增、設定、鎖定等圖示（若為減小 APK 體積，優先使用精簡自訂 Vector Drawable） |
+
+### 6.2 模組與檔案影響對照
+
+| 層級 | 檔案／模組 | 異動重點 |
+| :--- | :--- | :--- |
+| 清單／建置 | [AndroidManifest.xml](../app/src/main/AndroidManifest.xml)、[app/build.gradle.kts](../app/build.gradle.kts) | 引入 Adaptive 套件；完成單一 Activity 遷移後移除 `DetailActivity` 與 `EditorActivity` 宣告 |
+| 主題與視覺 | [Color.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Color.kt)、[Theme.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Theme.kt) | 替換預設 Fallback 為深青藍安全色系 |
+| 自適應工具 | `ui/adaptive/AdaptiveLayoutConfig.kt`（新增） | 封裝 `WindowWidthSizeClass`、響應式邊距與容器模式（Dialog vs 全頁、雙窗格 vs 單窗格） |
+| 導覽與容器 | [MainActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/MainActivity.kt)、[MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt)、[MainBottomNavigationBar.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationBar.kt)、[MainBottomNavigationItem.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationItem.kt) | 改為 2 主分頁（筆記首頁＋轉換）＋ TopAppBar 設定入口、`NavigationSuiteScaffold`、全域 `SnackbarHost`、`ON_STOP` 密語自動重鎖 |
+| 筆記與詳細 | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、`ui/screen/detail/`（重構為可嵌入 Composable） | 整合 `ListDetailPaneScaffold`、清單頂部身份辨識 Banner、FAB 新增按鈕、三段式詳細卡片、鎖定佔位畫面與一鍵複製 |
+| 編輯與設定 | `ui/screen/editor/`（重構為可嵌入表單）、[SettingScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/SettingScreen.kt) | 支援手機全頁／平板 Modal Dialog 雙容器；設定改 `SingleChoiceSegmentedButtonRow` 即時自動儲存 |
+| 轉換器 | [ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt) | 頂部演算法徽章 Chip、雙欄自適應排版、等寬結果卡與一鍵複製、`imePadding()` |
+| ViewModel | [MainViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/MainViewModel.kt)、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt)、[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt) | 維護選取筆記 ID 與密語解鎖狀態（`locked/unlocked`）、提供 `relockIfPrivate()`、`clearSelection()` 與演算法即時儲存方法 |
+| 測試 | [UiStateAndRegexUnitTest.kt](../app/src/test/java/com/itl/kglab/noteEncryptorManager/UiStateAndRegexUnitTest.kt)、[AppUiFlowInstrumentedTest.kt](../app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/AppUiFlowInstrumentedTest.kt) | 補充 `AdaptiveLayoutConfig`、密語重鎖狀態機單元測試，並依新版導覽與雙窗格更新 UI 儀器測試 |
+
+---
+
+## 7. 建議分階段實作里程碑（GitHub Flow）
+
+為確保每個分支聚焦、易於檢視與驗證，建議依序以短生命週期分支開發並合併回 `main`：
+
+1. **M1（主題與基礎設施，`feat/ui-foundation-theme-adaptive`）**：
+   * 加入 Material 3 Adaptive 套件依賴。
+   * 更新深青藍安全主題色系、建立 `AdaptiveLayoutConfig` 與共用等寬複製卡片元件，補齊單元測試。
+2. **M2（單一 Activity 導覽殼層與設定／轉換重構，`feat/single-activity-navigation-shell`）**：
+   * 導入 `NavigationSuiteScaffold`（筆記首頁＋轉換分頁）與 `TopAppBar` 設定入口、全域 `SnackbarHost`。
+   * 重構 `SettingScreen`（即時自動儲存＋手機全頁／平板 Dialog）與 `ConverterScreen`（演算法 Chip＋平板雙欄）。
+3. **M3（筆記清單＋List-Detail 雙窗格＋詳細頁三段式卡片，`feat/notes-list-detail-redesign`）**：
+   * 導入 `ListDetailPaneScaffold`、清單頂部身份辨識 Banner、FAB 新增入口。
+   * 實作三段式詳細卡片（資訊卡 → 取樣卡優先 → 可摺疊轉換卡）與一鍵複製按鈕。
+   * 實作完整密語筆記鎖定佔位、`BiometricPrompt` 解鎖與切頁／`ON_STOP` 自動重新上鎖。
+4. **M4（編輯表單雙容器遷移與舊 Activity 清理，`feat/editor-dialog-and-cleanup`）**：
+   * 整合新增／編輯表單至單一 Activity（手機全頁／平板 Modal Dialog），串接 FAB 與轉換頁另存為筆記雙路徑。
+   * 移除舊 `DetailActivity`、`EditorActivity` 與相關 `AndroidManifest.xml` 宣告。
+5. **M5（自動化測試更新、API 37 多尺寸實測與文件同步，`test/ui-redesign-verification`）**：
+   * 更新並通過 `testDebugUnitTest`、`lintDebug` 與 `AppUiFlowInstrumentedTest`。
+   * 於 API 37 手機與平板／折疊機模擬器完成全項驗收測試，並同步更新 `02_architecture.md`、`03_features-and-screens.md` 與 `06_biometric-reminder-spec.md`。
+
+---
+
+## 8. 驗收標準清單（Acceptance Criteria）
+
+* **AC-1（資訊架構與自適應導覽）**：預設開啟為「筆記」首頁，僅有「筆記／轉換」兩主分頁與頂部設定入口；手機顯示底部 `NavigationBar`，平板（`≥ 600dp`）自動切換左側 `NavigationRail`，選中狀態與旋轉皆正確維持。
+* **AC-2（平板 List-Detail 雙窗格與手機切頁）**：平板（`≥ 840dp`）左側清單附選中高亮、右側即時顯示三段式詳細卡片；手機點擊清單滑入詳細頁，按返回鍵正確回到清單。
+* **AC-3（詳細頁優先順序與複製體驗）**：取樣結果與設定卡排於轉換卡之前；已有雜湊結果時轉換卡預設摺疊，無雜湊結果時自動展開；所有密文／取樣／備註卡皆具等寬或清晰樣式、一鍵複製按鈕與長按複製，複製後顯示 `Snackbar`。
+* **AC-4（雙路徑新增與雙容器表單）**：筆記首頁 FAB 與轉換頁「另存為筆記」皆可正確建立筆記；手機以全螢幕開啟編輯與設定，平板以置中 Modal Dialog 開啟且不打斷雙窗格狀態。
+* **AC-5（設定即時儲存與演算法同步）**：設定頁切換 `SHA-256`／`SHA-512` 立即儲存並顯示 `Snackbar`，轉換頁頂部演算法徽章同步更新。
+* **AC-6（密語筆記安全邊界）**：點擊密語筆記瞬間清空舊內容並顯示鎖定佔位＋觸發 `BiometricPrompt`；驗證取消停留鎖定畫面並可按「重新驗證」；切離筆記分頁或 App 進背景（`ON_STOP`）後立即自動重新上鎖；系統取消身份辨識自動關閉與頂部 Banner 聯動正常。
+* **AC-7（API 37 大螢幕、軟鍵盤與測試回歸）**：於 API 37 手機／平板／分割視窗開啟手勢與三鍵導覽列並叫出軟鍵盤，確認輸入框與按鈕無遮擋；`assembleDebug`、`testDebugUnitTest`、`lintDebug` 與儀器測試全數通過。
