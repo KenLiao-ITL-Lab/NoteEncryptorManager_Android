@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
@@ -28,7 +27,6 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -37,26 +35,33 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.itl.kglab.noteEncryptorManager.R
 import com.itl.kglab.noteEncryptorManager.manager.BiometricPromptManager
+import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutConfig
+import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutMode
 import com.itl.kglab.noteEncryptorManager.ui.data.PendingAuthAction
 import com.itl.kglab.noteEncryptorManager.ui.screen.detail.DetailActivity
 import com.itl.kglab.noteEncryptorManager.ui.screen.editor.EditorActivity
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.ConverterScreen
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.NoteListScreen
+import com.itl.kglab.noteEncryptorManager.ui.screen.main.SettingModalDialog
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.SettingScreen
 import com.itl.kglab.noteEncryptorManager.viewmodel.main.MainViewModel
 import kotlinx.coroutines.launch
 
 /**
- *  關於Type safety in Kotlin DSL and Navigation Compose 可參考下列文件
- *   - https://developer.android.com/guide/navigation/design/type-safety
+ * 關於 Type safety in Kotlin DSL and Navigation Compose 可參考下列文件：
+ * - https://developer.android.com/guide/navigation/design/type-safety
  */
-
 @Composable
 fun MainRoute(
     modifier: Modifier = Modifier,
     navHostController: NavHostController,
+    adaptiveConfig: AdaptiveLayoutConfig = AdaptiveLayoutConfig.fromMode(AdaptiveLayoutMode.Compact),
     viewModel: MainViewModel,
-    bioAuthManager: BiometricPromptManager
+    bioAuthManager: BiometricPromptManager,
+    showSettingsDialog: Boolean = false,
+    onOpenSettings: () -> Unit = {},
+    onDismissSettingsDialog: () -> Unit = {},
+    onShowSnackbar: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -104,11 +109,46 @@ fun MainRoute(
         }
     }
 
+    fun handleAlgorithmSelected(algorithmName: String) {
+        viewModel.updateAlgorithm(algorithmName)
+        onShowSnackbar(
+            context.getString(R.string.screen_setting_algorithm_updated, algorithmName)
+        )
+    }
+
+    fun handleToggleBiometric(targetState: Boolean) {
+        val supportState = bioAuthManager.checkBiometricSupport()
+        if (supportState == BiometricPromptManager.BioAuthResult.HardwareUnavailable ||
+            supportState == BiometricPromptManager.BioAuthResult.FeatureUnavailable
+        ) {
+            onShowSnackbar(context.getString(R.string.biometric_not_supported))
+        } else if (targetState && supportState == BiometricPromptManager.BioAuthResult.AuthenticationNotSet) {
+            showEnrollDialog = true
+        } else if (!targetState) {
+            // 需求 2：關閉前檢查資料庫是否有上鎖筆記
+            viewModel.checkPrivateNoteCount { privateCount ->
+                if (privateCount > 0) {
+                    disableBiometricPrivateCount = privateCount
+                } else {
+                    viewModel.updatePendingAuthAction(PendingAuthAction.ToggleBiometric(false))
+                    bioAuthManager.showBiometricPrompt(
+                        title = context.getString(R.string.biometric_auth_title),
+                        desc = context.getString(R.string.biometric_prompt_disable)
+                    )
+                }
+            }
+        } else {
+            viewModel.updatePendingAuthAction(PendingAuthAction.ToggleBiometric(true))
+            bioAuthManager.showBiometricPrompt(
+                title = context.getString(R.string.biometric_auth_title),
+                desc = context.getString(R.string.biometric_prompt_enable)
+            )
+        }
+    }
+
     val screenModifier = Modifier
         .fillMaxSize()
-        .padding(
-            horizontal = dimensionResource(id = R.dimen.screen_table_padding)
-        )
+        .padding(horizontal = adaptiveConfig.horizontalPadding)
 
     // 首次設定載入完成或設定變動時檢查系統身份辨識一致性（需求 5）
     LaunchedEffect(
@@ -118,22 +158,18 @@ fun MainRoute(
         checkSystemBiometricConsistency()
     }
 
-    // 直接收集 (collect) 生物辨識事件流，並由 ViewModel 保存 pendingAuthAction 以跨組態變更
+    // 收集生物辨識事件流，並由 ViewModel 保存 pendingAuthAction 以跨組態變更
     LaunchedEffect(bioAuthManager) {
         bioAuthManager.promptResult.collect { result ->
             when (result) {
                 is BiometricPromptManager.BioAuthResult.AuthenticationError -> {
                     viewModel.clearPendingAuthAction()
                     if (result.errorMessage.isNotBlank()) {
-                        Toast.makeText(context, result.errorMessage, Toast.LENGTH_SHORT).show()
+                        onShowSnackbar(result.errorMessage)
                     }
                 }
                 BiometricPromptManager.BioAuthResult.AuthenticationFailed -> {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.biometric_auth_failed),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    onShowSnackbar(context.getString(R.string.biometric_auth_failed))
                 }
                 BiometricPromptManager.BioAuthResult.AuthenticationSuccess -> {
                     when (val action = viewModel.pendingAuthAction) {
@@ -174,11 +210,7 @@ fun MainRoute(
                 BiometricPromptManager.BioAuthResult.FeatureUnavailable,
                 BiometricPromptManager.BioAuthResult.HardwareUnavailable -> {
                     viewModel.clearPendingAuthAction()
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.biometric_unavailable),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    onShowSnackbar(context.getString(R.string.biometric_unavailable))
                 }
                 BiometricPromptManager.BioAuthResult.AuthenticationNotSet -> {
                     viewModel.clearPendingAuthAction()
@@ -192,6 +224,18 @@ fun MainRoute(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.getNoteInfoList()
         checkSystemBiometricConsistency()
+    }
+
+    // 平板（Medium / Expanded）置中設定 Modal Dialog
+    if (showSettingsDialog) {
+        SettingModalDialog(
+            maxWidth = adaptiveConfig.settingDialogMaxWidth,
+            hashTypeList = viewModel.getHashTypeList(),
+            settingInfo = viewModel.state.settingInfo,
+            onAlgorithmSelected = ::handleAlgorithmSelected,
+            onToggleBiometric = ::handleToggleBiometric,
+            onDismissRequest = onDismissSettingsDialog
+        )
     }
 
     // 系統尚未設定生物辨識引導對話框
@@ -286,58 +330,8 @@ fun MainRoute(
     NavHost(
         modifier = modifier,
         navController = navHostController,
-        startDestination = MainBottomNavigationItem.Converter
+        startDestination = MainBottomNavigationItem.NoteList
     ) {
-        composable<MainBottomNavigationItem.Converter> {
-            val keyboardManager = LocalSoftwareKeyboardController.current
-            val clipboardManager = LocalClipboard.current
-            val coroutineScope = rememberCoroutineScope()
-
-            ConverterScreen(
-                modifier = screenModifier,
-                inputText = viewModel.inputState,
-                onInputChange = {
-                    viewModel.updateInput(it)
-                },
-                resultText = viewModel.resultState,
-                onConvertClicked = { input ->
-                    keyboardManager?.hide()
-                    viewModel.convertInput(input)
-                },
-                onDuplicateClicked = {
-                    keyboardManager?.hide()
-                    if (viewModel.resultState.isNotBlank()) {
-                        val clipData = ClipData.newPlainText(
-                            "plain text",
-                            viewModel.resultState
-                        )
-                        coroutineScope.launch {
-                            clipboardManager.setClipEntry(ClipEntry(clipData))
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.common_copied_to_clipboard),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
-                },
-                onSaveClicked = { data ->
-                    keyboardManager?.hide()
-                    val bundle = Bundle().apply {
-                        putBoolean(EditorActivity.ARG_IS_EDIT, false)
-                        putString(EditorActivity.ARG_OUTPUT, data.outputMessage)
-                        putString(EditorActivity.ARG_INPUT, data.inputMessage)
-                    }
-                    val intent = Intent(context, EditorActivity::class.java).apply {
-                        putExtras(bundle)
-                    }
-                    editorLauncher.launch(intent)
-                },
-                onClearClicked = {
-                    viewModel.clear()
-                }
-            )
-        }
         composable<MainBottomNavigationItem.NoteList> {
             val isBiometricEffective = viewModel.state.isBiometricEffective
 
@@ -345,12 +339,7 @@ fun MainRoute(
                 modifier = screenModifier,
                 noteList = viewModel.state.noteInfoList,
                 isBiometricEffective = isBiometricEffective,
-                onBiometricHintClicked = {
-                    navHostController.navigate(MainBottomNavigationItem.Setting) {
-                        popUpTo(navHostController.graph.startDestinationId)
-                        launchSingleTop = true
-                    }
-                },
+                onBiometricHintClicked = onOpenSettings,
                 onItemCardClicked = { info ->
                     if (info.isPrivate && isBiometricEffective) {
                         viewModel.updatePendingAuthAction(PendingAuthAction.OpenDetail(info.id))
@@ -399,46 +388,67 @@ fun MainRoute(
                 }
             )
         }
+        composable<MainBottomNavigationItem.Converter> {
+            val keyboardManager = LocalSoftwareKeyboardController.current
+            val clipboardManager = LocalClipboard.current
+            val coroutineScope = rememberCoroutineScope()
+
+            ConverterScreen(
+                modifier = screenModifier,
+                adaptiveConfig = adaptiveConfig,
+                algorithmName = viewModel.state.settingInfo.displayAlgorithmName,
+                inputText = viewModel.inputState,
+                onInputChange = {
+                    viewModel.updateInput(it)
+                },
+                resultText = viewModel.resultState,
+                onAlgorithmChipClicked = onOpenSettings,
+                onConvertClicked = { input ->
+                    keyboardManager?.hide()
+                    viewModel.convertInput(input)
+                },
+                onDuplicateClicked = {
+                    keyboardManager?.hide()
+                    if (viewModel.resultState.isNotBlank()) {
+                        val clipData = ClipData.newPlainText(
+                            "plain text",
+                            viewModel.resultState
+                        )
+                        coroutineScope.launch {
+                            clipboardManager.setClipEntry(ClipEntry(clipData))
+                            onShowSnackbar(
+                                context.getString(R.string.common_copied_to_clipboard)
+                            )
+                        }
+                    }
+                },
+                onSaveClicked = { data ->
+                    keyboardManager?.hide()
+                    val bundle = Bundle().apply {
+                        putBoolean(EditorActivity.ARG_IS_EDIT, false)
+                        putString(EditorActivity.ARG_OUTPUT, data.outputMessage)
+                        putString(EditorActivity.ARG_INPUT, data.inputMessage)
+                    }
+                    val intent = Intent(context, EditorActivity::class.java).apply {
+                        putExtras(bundle)
+                    }
+                    editorLauncher.launch(intent)
+                },
+                onClearClicked = {
+                    viewModel.clear()
+                }
+            )
+        }
         composable<MainBottomNavigationItem.Setting> {
             SettingScreen(
-                modifier = screenModifier,
+                modifier = Modifier.fillMaxSize(),
+                horizontalPadding = adaptiveConfig.horizontalPadding,
                 hashTypeList = viewModel.getHashTypeList(),
                 settingInfo = viewModel.state.settingInfo,
-                onSaveSettingClicked = { info ->
-                    viewModel.saveSettingInfo(info)
-                },
-                onToggleBiometric = { targetState ->
-                    val supportState = bioAuthManager.checkBiometricSupport()
-                    if (supportState == BiometricPromptManager.BioAuthResult.HardwareUnavailable ||
-                        supportState == BiometricPromptManager.BioAuthResult.FeatureUnavailable
-                    ) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.biometric_not_supported),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else if (targetState && supportState == BiometricPromptManager.BioAuthResult.AuthenticationNotSet) {
-                        showEnrollDialog = true
-                    } else if (!targetState) {
-                        // 需求 2：關閉前檢查資料庫是否有上鎖筆記
-                        viewModel.checkPrivateNoteCount { privateCount ->
-                            if (privateCount > 0) {
-                                disableBiometricPrivateCount = privateCount
-                            } else {
-                                viewModel.updatePendingAuthAction(PendingAuthAction.ToggleBiometric(false))
-                                bioAuthManager.showBiometricPrompt(
-                                    title = context.getString(R.string.biometric_auth_title),
-                                    desc = context.getString(R.string.biometric_prompt_disable)
-                                )
-                            }
-                        }
-                    } else {
-                        viewModel.updatePendingAuthAction(PendingAuthAction.ToggleBiometric(true))
-                        bioAuthManager.showBiometricPrompt(
-                            title = context.getString(R.string.biometric_auth_title),
-                            desc = context.getString(R.string.biometric_prompt_enable)
-                        )
-                    }
+                onAlgorithmSelected = ::handleAlgorithmSelected,
+                onToggleBiometric = ::handleToggleBiometric,
+                onBackClicked = {
+                    navHostController.popBackStack()
                 }
             )
         }

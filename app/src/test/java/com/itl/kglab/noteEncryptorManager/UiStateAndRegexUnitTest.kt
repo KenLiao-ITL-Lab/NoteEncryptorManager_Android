@@ -3,10 +3,12 @@ package com.itl.kglab.noteEncryptorManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowWidthSizeClass
+import com.itl.kglab.noteEncryptorManager.tools.SettingInfo
 import com.itl.kglab.noteEncryptorManager.tools.SettingInputRegex
 import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutConfig
 import com.itl.kglab.noteEncryptorManager.ui.adaptive.AdaptiveLayoutMode
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.data.SettingScreenInfo
+import com.itl.kglab.noteEncryptorManager.ui.screen.main.route.MainBottomNavigationItem
 import com.itl.kglab.noteEncryptorManager.viewmodel.detail.DetailScreenUiState
 import com.itl.kglab.noteEncryptorManager.viewmodel.editor.EditorNoteInfoData
 import com.itl.kglab.noteEncryptorManager.viewmodel.editor.EditorViewState
@@ -133,5 +135,23 @@ class UiStateAndRegexUnitTest {
         assertTrue(expanded.useTwoPaneConverter)
         assertEquals(600.dp, expanded.dialogMaxWidth)
         assertEquals(560.dp, expanded.settingDialogMaxWidth)
+    }
+
+    @Test
+    fun mainNavigationItems_containsNoteListFirstAndConverterSecond() {
+        val items = MainBottomNavigationItem.getItemList()
+        assertEquals(
+            listOf(MainBottomNavigationItem.NoteList, MainBottomNavigationItem.Converter),
+            items
+        )
+    }
+
+    @Test
+    fun settingScreenInfo_displayAlgorithmName_fallsBackToSha256WhenBlank() {
+        assertEquals("SHA-256", SettingScreenInfo().displayAlgorithmName)
+        assertEquals(
+            "SHA-512",
+            SettingScreenInfo(info = SettingInfo(algorithmName = "SHA-512")).displayAlgorithmName
+        )
     }
 }

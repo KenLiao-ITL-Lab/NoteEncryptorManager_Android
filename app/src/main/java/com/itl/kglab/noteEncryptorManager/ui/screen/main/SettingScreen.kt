@@ -6,75 +6,199 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.itl.kglab.noteEncryptorManager.R
 import com.itl.kglab.noteEncryptorManager.tools.SettingInfo
-import com.itl.kglab.noteEncryptorManager.ui.component.OutlinedStyleButton
 import com.itl.kglab.noteEncryptorManager.ui.screen.main.data.SettingScreenInfo
 
+/**
+ * 手機全螢幕設定子頁面（附返回 TopAppBar）。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingScreen(
     modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 16.dp,
     hashTypeList: List<String>,
     settingInfo: SettingScreenInfo,
-    onSaveSettingClicked: (SettingScreenInfo) -> Unit,
+    onAlgorithmSelected: (String) -> Unit,
+    onToggleBiometric: (Boolean) -> Unit,
+    onBackClicked: () -> Unit
+) {
+    Column(modifier = modifier) {
+        TopAppBar(
+            title = { Text(text = stringResource(id = R.string.bottom_nav_item_setting)) },
+            navigationIcon = {
+                IconButton(onClick = onBackClicked) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(id = R.string.title_func_button_return)
+                    )
+                }
+            }
+        )
+
+        SettingContent(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = horizontalPadding, vertical = 8.dp),
+            hashTypeList = hashTypeList,
+            settingInfo = settingInfo,
+            onAlgorithmSelected = onAlgorithmSelected,
+            onToggleBiometric = onToggleBiometric
+        )
+    }
+}
+
+/**
+ * 平板（Medium / Expanded）置中設定 Modal Dialog。
+ */
+@Composable
+fun SettingModalDialog(
+    maxWidth: Dp = 560.dp,
+    hashTypeList: List<String>,
+    settingInfo: SettingScreenInfo,
+    onAlgorithmSelected: (String) -> Unit,
+    onToggleBiometric: (Boolean) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 24.dp)
+                .widthIn(max = if (maxWidth != Dp.Unspecified) maxWidth else 560.dp),
+            shape = RoundedCornerShape(24.dp),
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.bottom_nav_item_setting),
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    IconButton(onClick = onDismissRequest) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(id = R.string.common_close)
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                SettingContent(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                    hashTypeList = hashTypeList,
+                    settingInfo = settingInfo,
+                    onAlgorithmSelected = onAlgorithmSelected,
+                    onToggleBiometric = onToggleBiometric
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 設定核心內容元件（供手機全頁與平板 Dialog 共用），演算法採點選即自動儲存。
+ */
+@Composable
+fun SettingContent(
+    modifier: Modifier = Modifier,
+    hashTypeList: List<String>,
+    settingInfo: SettingScreenInfo,
+    onAlgorithmSelected: (String) -> Unit,
     onToggleBiometric: (Boolean) -> Unit
 ) {
-    var selectedItemIndex by rememberSaveable { mutableIntStateOf(settingInfo.algorithmIndex) }
-    var isBiometricEnabled by rememberSaveable { mutableStateOf(settingInfo.isBiometricEnabled) }
-
-    LaunchedEffect(settingInfo.algorithmIndex) {
-        selectedItemIndex = settingInfo.algorithmIndex
-    }
-
-    LaunchedEffect(settingInfo.isBiometricEnabled) {
-        isBiometricEnabled = settingInfo.isBiometricEnabled
-    }
+    val selectedAlgorithm = settingInfo.displayAlgorithmName
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         OutlinedCard(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
-            SettingTable(
-                hashTypeList = hashTypeList,
-                onSelectedItemIndex = { index ->
-                    selectedItemIndex = index
-                },
-                selectedItemIndex = selectedItemIndex
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(id = R.string.screen_setting_algorithm_menu_label),
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    hashTypeList.forEachIndexed { index, algorithm ->
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = hashTypeList.size
+                            ),
+                            onClick = { onAlgorithmSelected(algorithm) },
+                            selected = selectedAlgorithm == algorithm,
+                            label = { Text(text = algorithm) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(id = R.string.screen_setting_algorithm_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
         OutlinedCard(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .fillMaxWidth()
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
@@ -85,156 +209,13 @@ fun SettingScreen(
             ) {
                 Text(
                     text = stringResource(id = R.string.screen_setting_biometric_toggle_label),
+                    style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 Switch(
-                    checked = isBiometricEnabled,
-                    onCheckedChange = { checked ->
-                        onToggleBiometric(checked)
-                    }
+                    checked = settingInfo.isBiometricEnabled,
+                    onCheckedChange = onToggleBiometric
                 )
-            }
-        }
-
-        SettingButtonGroup(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp),
-            onConfirmClicked = {
-                val selectedAlgorithm = hashTypeList.getOrNull(selectedItemIndex) ?: return@SettingButtonGroup
-                onSaveSettingClicked(
-                    SettingScreenInfo(
-                        algorithmIndex = selectedItemIndex,
-                        isBiometricEnabled = isBiometricEnabled,
-                        info = SettingInfo(
-                            algorithmName = selectedAlgorithm,
-                            isBiometricEnabled = isBiometricEnabled
-                        ),
-                    )
-                )
-            },
-            onCancelClicked = {
-                selectedItemIndex = settingInfo.algorithmIndex
-                isBiometricEnabled = settingInfo.isBiometricEnabled
-            }
-        )
-    }
-}
-
-@Composable
-fun SettingTable(
-    hashTypeList: List<String>,
-    selectedItemIndex: Int,
-    onSelectedItemIndex: (Int) -> Unit,
-) {
-    val itemPadding = 8.dp
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-    ) {
-        DropMenuItem(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = itemPadding),
-            list = hashTypeList,
-            label = stringResource(id = R.string.screen_setting_algorithm_menu_label),
-            selectedItemIndex = selectedItemIndex,
-            onSelectedItemIndex = onSelectedItemIndex
-        )
-    }
-}
-
-@Composable
-fun SettingButtonGroup(
-    modifier: Modifier = Modifier,
-    onConfirmClicked: () -> Unit,
-    onCancelClicked: () -> Unit
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        OutlinedStyleButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = 8.dp),
-            onClick = onConfirmClicked,
-            buttonText = stringResource(id = R.string.screen_setting_save_button)
-        )
-
-        OutlinedStyleButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = 8.dp),
-            onClick = onCancelClicked,
-            buttonText = stringResource(id = R.string.screen_setting_reset)
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DropMenuItem(
-    modifier: Modifier = Modifier,
-    label: String,
-    list: List<String>,
-    selectedItemIndex: Int,
-    onSelectedItemIndex: (Int) -> Unit
-) {
-    val selectedItemName = list.getOrNull(selectedItemIndex).orEmpty()
-    var expanded by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = modifier
-    ) {
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded }
-        ) {
-            OutlinedTextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, true),
-                value = selectedItemName,
-                label = { Text(text = label) },
-                onValueChange = {},
-                readOnly = true,
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(
-                        expanded = expanded
-                    )
-                },
-                supportingText = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        Text(text = stringResource(id = R.string.screen_setting_algorithm_desc))
-                    }
-                },
-                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
-            )
-
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = {
-                    expanded = false
-                }
-            ) {
-                list.forEachIndexed { index, item ->
-                    DropdownMenuItem(
-                        text = { Text(text = item) },
-                        onClick = {
-                            onSelectedItemIndex(index)
-                            expanded = false
-                        },
-                        contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
-                    )
-                }
             }
         }
     }
@@ -245,20 +226,14 @@ fun DropMenuItem(
 fun PreviewSettingScreen() {
     SettingScreen(
         modifier = Modifier.fillMaxSize(),
-        hashTypeList = emptyList(),
-        settingInfo = SettingScreenInfo(info = SettingInfo()),
-        onSaveSettingClicked = {},
-        onToggleBiometric = {}
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun PreviewDropMenu() {
-    DropMenuItem(
-        label = "選項說明",
-        list = emptyList(),
-        selectedItemIndex = 0,
-        onSelectedItemIndex = {}
+        hashTypeList = listOf("SHA-256", "SHA-512"),
+        settingInfo = SettingScreenInfo(
+            algorithmIndex = 0,
+            isBiometricEnabled = true,
+            info = SettingInfo(algorithmName = "SHA-256", isBiometricEnabled = true)
+        ),
+        onAlgorithmSelected = {},
+        onToggleBiometric = {},
+        onBackClicked = {}
     )
 }

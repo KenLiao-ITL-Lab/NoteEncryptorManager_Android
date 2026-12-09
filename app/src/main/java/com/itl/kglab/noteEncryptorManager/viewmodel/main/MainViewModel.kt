@@ -116,6 +116,23 @@ class MainViewModel @Inject constructor(
         return if (index == -1) 0 else index
     }
 
+    fun updateAlgorithm(algorithmName: String) {
+        val currentSetting = state.settingInfo
+        if (currentSetting.displayAlgorithmName == algorithmName && currentSetting.info.algorithmName.isNotBlank()) {
+            return
+        }
+        val updatedInfo = currentSetting.info.copy(algorithmName = algorithmName)
+        val updatedScreenInfo = currentSetting.copy(
+            algorithmIndex = getAlgorithmListIndexByName(algorithmName),
+            info = updatedInfo
+        )
+        state = state.copy(settingInfo = updatedScreenInfo)
+        hashTools = HashTools(updatedInfo)
+        viewModelScope.launch {
+            repository.setSettingInfo(updatedInfo)
+        }
+    }
+
     fun saveSettingInfo(screenInfo: SettingScreenInfo) {
         viewModelScope.launch {
             repository.setSettingInfo(screenInfo.info)

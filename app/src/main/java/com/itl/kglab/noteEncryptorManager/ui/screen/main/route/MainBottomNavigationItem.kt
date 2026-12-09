@@ -34,11 +34,13 @@ sealed class MainBottomNavigationItem(
     )
 
     companion object {
+        /**
+         * 主導覽僅保留兩大高頻分頁（筆記首頁＋轉換）；設定改由 TopAppBar／側欄入口開啟。
+         */
         fun getItemList(): List<MainBottomNavigationItem> {
             return listOf(
-                Converter,
                 NoteList,
-                Setting
+                Converter
             )
         }
     }
