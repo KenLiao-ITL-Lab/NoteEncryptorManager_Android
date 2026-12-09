@@ -2,7 +2,7 @@
 
 本文件定義 **NoteEncryptorManager（密語訊息筆記簿）** 全面重整後的手機與平板統一 UI/UX 規格、單一 Activity 架構、Material 3 Adaptive 自適應版面、雙窗格生物辨識保護邊界，以及視覺與回饋系統設計，作為後續分階段實作與驗收之單一依據。
 
-> 規格版本：v2.1（產品核心邏輯校正定案，M1～M3 進行中）｜建立日期：2026-11-26｜最後更新：2026-12-09
+> 規格版本：v2.1（M1～M5 已實作完成，待實機／模擬器最終 UI 驗收）｜建立日期：2026-11-26｜最後更新：2026-12-09
 
 ---
 
@@ -179,36 +179,23 @@ stateDiagram-v2
 | :--- | :--- | :--- |
 | 清單／建置 | [AndroidManifest.xml](../app/src/main/AndroidManifest.xml)、[app/build.gradle.kts](../app/build.gradle.kts) | 引入 Adaptive 套件；完成單一 Activity 遷移後移除 `DetailActivity` 與 `EditorActivity` 宣告 |
 | 主題與視覺 | [Color.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Color.kt)、[Theme.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/theme/Theme.kt) | 替換預設 Fallback 為深青藍安全色系 |
-| 自適應工具 | `ui/adaptive/AdaptiveLayoutConfig.kt`（新增） | 封裝 `WindowWidthSizeClass`、響應式邊距與容器模式（Dialog vs 全頁、雙窗格 vs 單窗格） |
-| 導覽與容器 | [MainActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/MainActivity.kt)、[MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt)、[MainBottomNavigationBar.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationBar.kt)、[MainBottomNavigationItem.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationItem.kt) | 改為 2 主分頁（筆記首頁＋轉換）＋ TopAppBar 設定入口、`NavigationSuiteScaffold`、全域 `SnackbarHost`、`ON_STOP` 密語自動重鎖 |
-| 筆記與詳細 | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、`ui/screen/detail/`（重構為可嵌入 Composable） | 整合 `ListDetailPaneScaffold`、清單頂部身份辨識 Banner、FAB 新增按鈕、三段式詳細卡片、鎖定佔位畫面與一鍵複製 |
-| 編輯與設定 | `ui/screen/editor/`（重構為可嵌入表單）、[SettingScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/SettingScreen.kt) | 支援手機全頁／平板 Modal Dialog 雙容器；設定改 `SingleChoiceSegmentedButtonRow` 即時自動儲存 |
+| 自適應工具 | [AdaptiveLayoutConfig.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/adaptive/AdaptiveLayoutConfig.kt) | 封裝 `WindowWidthSizeClass`、響應式邊距與容器模式（Dialog vs 全頁、雙窗格 vs 單窗格） |
+| 導覽與容器 | [MainActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/MainActivity.kt)、[MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt)、[MainBottomNavigationBar.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationBar.kt)、[MainBottomNavigationItem.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationItem.kt) | 改為 2 主分頁（轉換首頁＋筆記）＋ TopAppBar 設定入口、`NavigationSuiteScaffold`、全域 `SnackbarHost`、`ON_STOP` 密語自動重鎖 |
+| 筆記與詳細 | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、[NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt) | 整合 `NavigableListDetailPaneScaffold`、清單頂部身份辨識 Banner、引導回轉換之 FAB、三段式詳細卡片、鎖定佔位畫面與一鍵複製 |
+| 編輯與設定 | [NoteEditorScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/NoteEditorScreen.kt)、[SettingScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/SettingScreen.kt) | 支援手機全頁／平板 Modal Dialog 雙容器；設定改 `SingleChoiceSegmentedButtonRow` 即時自動儲存 |
 | 轉換器 | [ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt) | 頂部演算法徽章 Chip、雙欄自適應排版、等寬結果卡與一鍵複製、`imePadding()` |
 | ViewModel | [MainViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/MainViewModel.kt)、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt)、[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt) | 維護選取筆記 ID 與密語解鎖狀態（`locked/unlocked`）、提供 `relockIfPrivate()`、`clearSelection()` 與演算法即時儲存方法 |
 | 測試 | [UiStateAndRegexUnitTest.kt](../app/src/test/java/com/itl/kglab/noteEncryptorManager/UiStateAndRegexUnitTest.kt)、[AppUiFlowInstrumentedTest.kt](../app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/AppUiFlowInstrumentedTest.kt) | 補充 `AdaptiveLayoutConfig`、密語重鎖狀態機單元測試，並依新版導覽與雙窗格更新 UI 儀器測試 |
 
 ---
 
-## 7. 建議分階段實作里程碑（GitHub Flow）
+## 7. 分階段實作里程碑（GitHub Flow）
 
-為確保每個分支聚焦、易於檢視與驗證，建議依序以短生命週期分支開發並合併回 `main`：
-
-1. **M1（主題與基礎設施，`feat/ui-foundation-theme-adaptive`）**：
-   * 加入 Material 3 Adaptive 套件依賴。
-   * 更新深青藍安全主題色系、建立 `AdaptiveLayoutConfig` 與共用等寬複製卡片元件，補齊單元測試。
-2. **M2（單一 Activity 導覽殼層與設定／轉換重構，`feat/single-activity-navigation-shell`）**：
-   * 導入 `NavigationSuiteScaffold`（筆記首頁＋轉換分頁）與 `TopAppBar` 設定入口、全域 `SnackbarHost`。
-   * 重構 `SettingScreen`（即時自動儲存＋手機全頁／平板 Dialog）與 `ConverterScreen`（演算法 Chip＋平板雙欄）。
-3. **M3（筆記清單＋List-Detail 雙窗格＋詳細頁三段式卡片，`feat/notes-list-detail-redesign`）**：
-   * 導入 `ListDetailPaneScaffold`、清單頂部身份辨識 Banner、FAB 新增入口。
-   * 實作三段式詳細卡片（資訊卡 → 取樣卡優先 → 可摺疊轉換卡）與一鍵複製按鈕。
-   * 實作完整密語筆記鎖定佔位、`BiometricPrompt` 解鎖與切頁／`ON_STOP` 自動重新上鎖。
-4. **M4（編輯表單雙容器遷移與舊 Activity 清理，`feat/editor-dialog-and-cleanup`）**：
-   * 整合新增／編輯表單至單一 Activity（手機全頁／平板 Modal Dialog），串接 FAB 與轉換頁另存為筆記雙路徑。
-   * 移除舊 `DetailActivity`、`EditorActivity` 與相關 `AndroidManifest.xml` 宣告。
-5. **M5（自動化測試更新、API 37 多尺寸實測與文件同步，`test/ui-redesign-verification`）**：
-   * 更新並通過 `testDebugUnitTest`、`lintDebug` 與 `AppUiFlowInstrumentedTest`。
-   * 於 API 37 手機與平板／折疊機模擬器完成全項驗收測試，並同步更新 `02_architecture.md`、`03_features-and-screens.md` 與 `06_biometric-reminder-spec.md`。
+* [x] **M1（主題與基礎設施，`feat/ui-foundation-theme-adaptive` → `8b825ee`）**：加入 Material 3 Adaptive 套件依賴、更新深青藍安全主題色系、建立 `AdaptiveLayoutConfig` 與升級等寬一鍵複製 `ContentTextCard`，補齊單元測試。
+* [x] **M2（單一 Activity 導覽殼層與設定／轉換重構，`feat/single-activity-navigation-shell` → `25404a9`）**：導入 `NavigationSuiteScaffold`、`TopAppBar` 設定入口與全域 `SnackbarHost`；重構 `SettingScreen`／`SettingModalDialog`（演算法即時自動儲存）與 `ConverterScreen`（演算法 Chip＋平板雙欄）。
+* [x] **M3（筆記清單＋List-Detail 雙窗格＋詳細頁三段式卡片＋產品核心校正，`feat/notes-list-detail-redesign` → `5528a6e`）**：導入 `NavigableListDetailPaneScaffold`、清單頂部身份辨識 Banner、三段式詳細卡片、完整密語鎖定佔位與切頁／`ON_STOP` 自動重新上鎖，並恢復「轉換首頁優先＋禁止建立空白純筆記」之產品主軸。
+* [x] **M4（編輯表單雙容器遷移與舊 Activity 清理，`feat/editor-dialog-and-cleanup` → `6a6b194`）**：整合 `NoteEditorScreen`／`NoteEditorModalDialog` 至單一 Activity，移除舊 `DetailActivity`、`EditorActivity` 與無用舊元件，更新 `AndroidManifest.xml` 與 `AppUiFlowInstrumentedTest`。
+* [x] **M5（自動化測試、靜態檢查與文件同步，`docs/sync-redesign-docs`）**：通過 `assembleDebug`、`testDebugUnitTest`（10/10）、`compileDebugAndroidTestKotlin` 與 `lintDebug`，並同步更新 `AGENTS.md`、`README.md` 與 `docs/01_`～`08_` 全專案文件。（待使用者於 API 37 手機／平板模擬器執行最終實機體驗驗收 AC-1～AC-7。）
 
 ---
 

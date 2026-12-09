@@ -1,6 +1,6 @@
 # 系統架構與模組設計
 
-本專案採用單模組（`:app`）的 **MVVM（Model-View-ViewModel，模型－視圖－視圖模型）+ Repository（資料倉儲）** 分層架構，並透過 Hilt 進行 DI（Dependency Injection，依賴注入），以降低 UI、業務邏輯與資料來源之間的耦合度。
+本專案採用單模組（`:app`）、單一 Activity（`MainActivity`）的 **MVVM（Model-View-ViewModel，模型－視圖－視圖模型）+ Repository（資料倉儲）** 分層架構，並透過 Hilt 進行 DI（Dependency Injection，依賴注入），以降低 UI、業務邏輯與資料來源之間的耦合度。
 
 ---
 
@@ -8,15 +8,15 @@
 
 ```mermaid
 flowchart TD
-    subgraph UI["UI 層（Jetpack Compose + Material 3）"]
-        MainAct["MainActivity + MainRoute"]
-        DetailAct["DetailActivity"]
-        EditorAct["EditorActivity"]
+    subgraph UI["UI 層（單一 MainActivity + Jetpack Compose Material 3 Adaptive）"]
+        MainAct["MainActivity (FragmentActivity)\nNavigationSuiteScaffold + TopAppBar + SnackbarHost"]
+        MainRoute["MainRoute\nConverter / NoteList(List-Detail) / Setting / Editor"]
+        Adaptive["AdaptiveLayoutConfig\n(WindowWidthSizeClass 斷點與容器策略)"]
         BioMgr["BiometricPromptManager"]
     end
 
-    subgraph VM["ViewModel 層（狀態與事件處理）"]
-        MainVM["MainViewModel"]
+    subgraph VM["ViewModel 層（狀態、鎖定狀態機與事件處理）"]
+        MainVM["MainViewModel + DetailSelectionState"]
         DetailVM["DetailViewModel"]
         EditorVM["EditorViewModel"]
     end
@@ -35,12 +35,13 @@ flowchart TD
         PrefMgr["PreferencesManager (DataStore)"]
     end
 
-    MainAct --> MainVM
+    MainAct --> MainRoute
+    MainAct --> Adaptive
     MainAct --> BioMgr
-    DetailAct --> DetailVM
-    DetailAct -.-> BioMgr
-    EditorAct --> EditorVM
-    EditorAct -.-> BioMgr
+    MainRoute --> MainVM
+    MainRoute --> DetailVM
+    MainRoute --> EditorVM
+    MainRoute --> BioMgr
 
     MainVM --> MainRepo
     MainVM --> Hash
@@ -55,8 +56,8 @@ flowchart TD
 
 ### 各層職責
 
-* **UI 層（`ui/`、`manager/`）**：負責畫面繪製、接收使用者操作、啟動 Activity 跳轉、剪貼簿操作，以及透過 `BiometricPromptManager` 觸發系統生物辨識對話框或檢查系統身份辨識可用狀態（`isSystemBiometricReady`）。
-* **ViewModel 層（`viewmodel/`）**：透過 Jetpack Compose 的 `mutableStateOf` 維護畫面狀態，呼叫 `MainRepository` 與 `HashTools` 完成資料讀寫、雜湊與取樣運算。
+* **UI 層（`ui/`、`manager/`）**：採單一 `MainActivity` 承載所有畫面，透過 `AdaptiveLayoutConfig` 與 Material 3 Adaptive（`NavigationSuiteScaffold`、`NavigableListDetailPaneScaffold`）依視窗寬度動態切換手機全頁／平板雙窗格與 Modal Dialog，並由 `BiometricPromptManager` 觸發系統生物辨識與檢查系統可用狀態（`isSystemBiometricReady`）。
+* **ViewModel 層（`viewmodel/`）**：透過 Jetpack Compose 的 `mutableStateOf` 與不可變狀態模型（含 `DetailSelectionState` 密語鎖定狀態機）維護畫面狀態，呼叫 `MainRepositoryInterface` 與 `HashTools` 完成資料讀寫、雜湊與取樣運算。
 * **Repository 層（`repository/`）**：統一對外提供資料介面（`MainRepositoryInterface`），在寫入與讀取 Room 資料時自動進行敏感欄位加解密，並將 I/O 操作切換至背景執行緒。
 * **資料來源層（`data/`）**：封裝 Room SQLite 資料庫與 DataStore Preferences（偏好設定資料存放區）。
 * **工具層（`tools/`）**：提供無狀態或輕量的安全與演算法工具（加解密、雜湊與循環取樣、輸入正規表示式驗證）。
@@ -77,14 +78,15 @@ flowchart TD
 | `manager/` | `BiometricPromptManager`（封裝系統生物辨識與裝置憑證驗證） |
 | `repository/` | `MainRepositoryInterface` 與實作類別 `MainRepository` |
 | `tools/` | `CryptographicUtility`、`HashTools`、`SettingInfo`、`SettingInputRegex` |
-| `ui/screen/main/` | `MainActivity`、`ConverterScreen`、`NoteListScreen`、`SettingScreen`、設定畫面模型 `data/`、底部導覽與路由 `route/` |
-| `ui/screen/detail/` | `DetailActivity`（筆記檢視、轉換與取樣畫面） |
-| `ui/screen/editor/` | `EditorActivity`（筆記新增／編輯畫面） |
-| `ui/component/` | 共用 Compose 元件（`ContentTextCard`、`DescInputItem`、`OutlinedStyleButton`、`TableDivider`、`TitleFuncButtons`） |
+| `ui/adaptive/` | `AdaptiveLayoutConfig`（封裝 `WindowWidthSizeClass` 斷點、邊距與容器模式） |
+| `ui/screen/main/` | `MainActivity`、`ConverterScreen`、`NoteListScreen`、`SettingScreen`／`SettingModalDialog`、設定畫面模型 `data/`、自適應導覽與路由 `route/` |
+| `ui/screen/detail/` | `NoteDetailPane`（三段式詳細與取樣畫面、平板未選取空狀態、密語鎖定佔位與 `SampleTableEvent`） |
+| `ui/screen/editor/` | `NoteEditorScreen`／`NoteEditorModalDialog`（手機全頁與平板置中 Dialog 共用表單） |
+| `ui/component/` | 共用 Compose 元件（`ContentTextCard` 等寬一鍵複製卡片、`DescInputItem`） |
 | `ui/dialog/` | 共用對話框（`DeleteConfirmDialog`、`LoadingDialog`） |
 | `ui/data/` | UI 事件資料模型（`NoteEventData`、`DeleteNoteDataEvent`、`PendingAuthAction`） |
-| `ui/theme/` | Material 3 色彩、字型與主題設定 |
-| `viewmodel/` | 對應三個主流程的 ViewModel 與 State 類別（`main/`、`detail/`、`editor/`） |
+| `ui/theme/` | Material 3 深青藍安全色系（支援 Dynamic Color）、字型與等寬密文樣式 `MonospaceContentStyle` |
+| `viewmodel/` | 三個領域的 ViewModel 與 State（`main/` 含 `DetailSelectionState`、`detail/`、`editor/`） |
 
 ---
 
@@ -109,4 +111,4 @@ flowchart TD
 * **事件流傳遞**：
   * DataStore 設定透過 Kotlin `Flow<SettingInfo>` 對外提供。
   * `BiometricPromptManager` 透過 `Channel<BioAuthResult>` 搭配 `receiveAsFlow()` 發送一次性驗證事件，由 `MainRoute` 內的 `LaunchedEffect` 收集（collect）處理，避免狀態重組時重複觸發。
-  * `EditorViewModel` 透過 `Channel<Unit>(Channel.BUFFERED)` 搭配 `receiveAsFlow()`（`saveCompleted`）於資料庫非同步寫入完成後通知 `EditorActivity` 回傳 `RESULT_OK` 並關閉頁面。
+  * `EditorViewModel` 透過 `Channel<EditorSaveResult>(Channel.BUFFERED)` 搭配 `receiveAsFlow()`（`saveCompleted`）於資料庫非同步寫入完成後通知 `MainRoute` 關閉編輯容器、清空轉換器或刷新詳細頁並顯示 `Snackbar`。

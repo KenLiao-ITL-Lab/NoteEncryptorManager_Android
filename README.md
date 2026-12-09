@@ -11,7 +11,7 @@
 
 ## 技術棧摘要
 
-* **語言與 UI**：Kotlin `2.2.10`、Jetpack Compose + Material 3（BOM `2025.06.00`）、Navigation Compose `2.9.3`
+* **語言與 UI**：Kotlin `2.2.10`、Jetpack Compose + Material 3（BOM `2025.06.00`）、Material 3 Adaptive `1.1.0` + Navigation Suite（單一 Activity、自適應導覽與平板 List-Detail 雙窗格）、Navigation Compose `2.9.3`
 * **架構與資料**：MVVM + Repository、Hilt `2.60.1`、Room `2.8.3`（`exportSchema = true`）、DataStore Preferences `1.1.7`
 * **安全與驗證**：AndroidKeyStore（`AES/CBC/PKCS7Padding`）、AndroidX Biometric `1.4.0-alpha02`
 * **建置與 SDK**：AGP `9.5.2`、Gradle `9.7.1`、Java `17`、`minSdk 29` / `compileSdk 37` / `targetSdk 37`

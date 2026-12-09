@@ -117,7 +117,8 @@ flowchart LR
 
 ## 6. 應用程式層級備份與安全防護
 
-在 [AndroidManifest.xml](../app/src/main/AndroidManifest.xml) 中已明確設定：
+在 [AndroidManifest.xml](../app/src/main/AndroidManifest.xml) 與單一 Activity 狀態機中已落實以下防護：
 
 * `android:allowBackup="false"`：停用 Android Auto Backup，避免本地端加密資料庫或偏好設定隨雲端備份外流。
-* `DetailActivity` 與 `EditorActivity` 皆設為 `android:exported="false"`，僅允許應用程式內部啟動，防止外部應用程式透過 Intent 繞過主畫面的生物辨識檢查直接開啟筆記內容。
+* **單一 Activity 封閉入口**：全應用程式僅宣告單一 `MainActivity`，不存在可供外部 Intent 直接跳轉繞過驗證的獨立詳細頁或編輯頁 Activity。
+* **記憶體明文即時清除與自動重鎖**：透過 [DetailSelectionState.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/DetailSelectionState.kt) 與 `DetailViewModel.clearLoadedNote()`、`EditorViewModel.closeEditor()`，在點擊未驗證密語筆記、切換分頁、App `ON_STOP` 進入背景、刪除選取筆記或關閉編輯表單時，立即清空記憶體中已解密的筆記與密文暫存。

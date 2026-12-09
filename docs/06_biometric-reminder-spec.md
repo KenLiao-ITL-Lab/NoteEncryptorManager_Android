@@ -2,7 +2,7 @@
 
 本文件定義 **NoteEncryptorManager（密語訊息筆記簿）** 的「系統身份辨識提醒功能」需求規格、狀態判斷邏輯、畫面互動流程與驗收條件，確保系統層級生物辨識設定、App 層級開關與單筆筆記密語標記之間維持一致且清楚的使用者體驗。
 
-> 規格版本：v1.0（已實作完成）｜最後更新：2026-11-25
+> 規格版本：v1.1（已實作完成，並已對齊單一 Activity 與雙窗格架構）｜最後更新：2026-12-09
 
 ---
 
@@ -36,14 +36,14 @@
 
 ### 需求 1：新增／編輯筆記頁的身份辨識開關防呆與提醒
 
-* **適用畫面**：[EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt)（新增與編輯模式皆適用）
+* **適用畫面**：[NoteEditorScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/NoteEditorScreen.kt)（手機全螢幕子頁與平板 Modal Dialog 共用 `NoteEditorContent`，新增與編輯模式皆適用）
 * **元件調整**：將現行「是否啟用生物驗證」控制項調整為 **`Switch`**（取代原 `Checkbox`）。
 * **行為規則**：
-  1. 進入畫面時讀取目前 `appBiometricEnabled`（與 `systemBiometricReady`）狀態。
+  1. 進入畫面時讀取目前 `isBiometricEffective` 狀態。
   2. **當 `isBiometricEffective == true`**：`Switch` 為正常啟用狀態，使用者可自由切換 `isPrivate`。
   3. **當 `isBiometricEffective == false`（App 尚未開啟或系統未設定）**：
      * `Switch` 呈現**反灰（Disabled）且無法改變狀態**。
-     * 點擊該開關或其整列容器時，顯示 **`Toast`** 提示：「**請先至設定選單開啟身份辨識功能**」。
+     * 點擊該開關或其整列容器時，以 **`Snackbar`** 提示：「**請先至設定選單開啟身份辨識功能**」。
      * **編輯舊筆記邊界情境**：若該筆記原本 `isPrivate == true`，但目前 App 已關閉身份辨識，編輯其他欄位並儲存時應維持其原 `isPrivate` 值不被意外改寫（UI 上反灰顯示）。
 
 ---
@@ -80,14 +80,11 @@ flowchart TD
 
 * **適用畫面**：[NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)
 * **顯示條件**：當 `isBiometricEffective == false`（App 尚未開啟身份辨識功能，或系統未設定）。
-* **畫面規格（現行 v1.0 實作）**：
-  * 於筆記清單畫面底部（位於 `MainBottomNavigationBar` 上方、固定於清單區域底部）顯示提示訊息：**「尚未設定或開啟身份辨識」**。
-  * **點擊互動**：點擊該提示列可直接切換底部導覽至「**設定**（`MainBottomNavigationItem.Setting`）」分頁，方便使用者立即開啟。
-  * 無論筆記清單為空或已有多筆資料皆應清楚可見，且不可遮擋 `LazyColumn` 最下方卡片的閱讀與點擊。
-  * 視覺上使用柔和提示色（例如 `MaterialTheme.colorScheme.surfaceVariant` 底色搭配 `onSurfaceVariant` 文字與資訊圖示），兼顧淺色與深色主題。
-  * 當 `isBiometricEffective == true` 時隱藏該提示條。
-* **新版 UI/UX 銜接規劃（詳見 [07_tablet-adaptive-ui-spec.md](./07_tablet-adaptive-ui-spec.md)）**：
-  * 單一 Activity 與兩大分頁重構後，此提示將移至筆記清單**頂部**輕量 Banner，點擊直接開啟設定（手機進入設定子頁、平板開啟設定 Modal Dialog）；另於雙窗格架構下新增切離筆記分頁與 App `ON_STOP` 進入背景時之自動重新上鎖保護。
+* **畫面規格（已更新至單一 Activity v2.1 實作）**：
+  * 於筆記清單**頂部**顯示柔和色系之輕量橫幅 Banner（資訊圖示＋**「尚未設定或開啟身份辨識，點擊前往設定」**＋右側箭頭引導）。
+  * **點擊互動**：點擊橫幅直接開啟設定（手機進入設定全螢幕子頁、平板開啟設定 Modal Dialog）。
+  * 無論筆記清單為空或已有多筆資料皆清楚可見；當 `isBiometricEffective == true` 時自動隱藏。
+  * 另於雙窗格架構下（詳見 [07_tablet-adaptive-ui-spec.md](./07_tablet-adaptive-ui-spec.md)），切離筆記分頁與 App `ON_STOP` 進入背景時自動將已解鎖密語筆記重鎖並清空記憶體明文。
 
 ---
 
@@ -95,7 +92,7 @@ flowchart TD
 
 * **適用畫面**：
   1. [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)（`NoteListItem` → `NoteItemTitle`）
-  2. [DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt)（`InformationTitleCard`）
+  2. [NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt)（`NoteDetailContentPane` 與 `DetailNoteInfoCard`）
 * **顯示規則**：
   * 鎖定圖示（`Icons.Outlined.Lock`）僅在以下條件**全部成立**時顯示：
     ```kotlin
@@ -154,9 +151,9 @@ sequenceDiagram
 | Manager | [BiometricPromptManager.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/manager/BiometricPromptManager.kt) | 新增伴生物件函式 `allowedAuthenticators()` 與 `isSystemBiometricReady(context)` 供各畫面共用 |
 | ViewModel | [MainViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/MainViewModel.kt)、[ScreenState.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/ScreenState.kt) | 新增 `isSettingLoaded`、`isSystemBiometricReady` 與衍生屬性 `isBiometricEffective`，並提供 `updateSystemBiometricReady()`、`disableBiometricBecauseSystemRemoved()` 與 `checkPrivateNoteCount()` |
 | ViewModel | [EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt)、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt) | 新增 `isAppBiometricEnabled` 與 `refreshBiometricSetting()`，供 UI 判斷開關啟用與鎖頭圖示顯示 |
-| UI | [EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt) | `Checkbox` 改為 `Switch`，未啟用時反灰並攔截點擊顯示 `Toast` 提醒，且於 `ON_RESUME` 刷新身份辨識狀態 |
-| UI | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt) | 傳入 `isBiometricEffective`，控制鎖頭圖示顯示與底部「尚未設定或開啟身份辨識」可點擊提示條 |
-| UI | [DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt) | 結合 `BiometricPromptManager.isSystemBiometricReady(context)` 與 `isAppBiometricEnabled` 控制鎖頭圖示顯示，並於 `ON_RESUME` 刷新 |
+| UI | [NoteEditorScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/NoteEditorScreen.kt) | `Switch` 於未啟用時反灰並攔截點擊顯示 `Snackbar` 提醒（手機全頁與平板 Modal Dialog 共用） |
+| UI | [NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt) | 傳入 `isBiometricEffective`，控制鎖頭圖示顯示與頂部可點擊「尚未設定或開啟身份辨識」Banner |
+| UI | [NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt) | 控制鎖頭圖示與 `NoteDetailLockedPane` 密語鎖定佔位畫面 |
 | UI | [MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt) | 實作啟動／回前景系統偵測自動關閉 Dialog，以及設定頁關閉時的「已有上鎖資料」確認 Dialog（以 `disableBiometricPrivateCount` 控制） |
 | 資源 | [strings.xml](../app/src/main/res/values/strings.xml) | 集中新增所有提示文字、對話框標題與按鈕文案 |
 | 測試 | [UiStateAndRegexUnitTest.kt](../app/src/test/java/com/itl/kglab/noteEncryptorManager/UiStateAndRegexUnitTest.kt)、[AppUiFlowInstrumentedTest.kt](../app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/AppUiFlowInstrumentedTest.kt) | 補齊 `ScreenState.isBiometricEffective` 單元測試，以及 AC-1／AC-4 儀器測試 |

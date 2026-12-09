@@ -2,7 +2,7 @@
 
 本文件記錄針對 `com.itl.kglab.noteEncryptorManager.ui` 與 `com.itl.kglab.noteEncryptorManager.viewmodel` 進行程式碼檢視後所整理的潛在問題、狀態管理缺陷與改善建議，依風險等級分級並提供追蹤勾選清單。
 
-> 檢視日期：2026-11-22｜最後更新：2026-11-25（全部 15 項問題皆已修正完成）
+> 檢視日期：2026-11-22｜最後更新：2026-12-09（全部 15 項問題皆已修正完成；註：原 `DetailActivity`、`EditorActivity`、`TitleFuncButtons`、`TableDivider` 後續已於 v2.1 單一 Activity 重構中整併為 [NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt) 與 [NoteEditorScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/NoteEditorScreen.kt)）
 
 ---
 
@@ -36,7 +36,7 @@
 
 ### - [x] #3 `EditorViewModel`／`EditorActivity` 編輯後遺失原始時間，且未等寫入完成即關閉頁面
 
-* **影響檔案**：[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt)、[EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt)
+* **影響檔案**：[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt)、`EditorActivity.kt`（已遷移至 [NoteEditorScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/NoteEditorScreen.kt)）
 * **問題說明**：`findNoteInfo()` 漏傳 `time = info.timeDesc` 導致編輯儲存清空原始時間；點擊儲存未等非同步寫入完成即呼叫 `finish()`。
 * **修復方式**：已於 `findNoteInfo()` 補回 `time = info.timeDesc`；新增 `isSaving` 防重入與 `saveCompleted` 事件流，改由 `EditorActivity` 收到完成事件後才呼叫 `setResult(RESULT_OK)` 與 `finish()`，寫入期間顯示 `LoadingDialog`。
 
@@ -54,7 +54,7 @@
 
 ### - [x] #5 多處「長按可複製」卡片未實際綁定複製事件
 
-* **影響檔案**：[DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt)、[EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt)、[ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt)
+* **影響檔案**：`DetailActivity.kt`（已遷移至 [NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt)）、`EditorActivity.kt`（已遷移至 [NoteEditorScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/NoteEditorScreen.kt)）、[ConverterScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/ConverterScreen.kt)
 * **修復方式**：已將 `ConverterScreen` 結果卡、`DetailActivity`（備註、轉換結果、取樣結果）與 `EditorActivity`（原文、密文）全部接上長按複製至剪貼簿與 `Toast` 提示。
 
 ---
@@ -75,7 +75,7 @@
 
 ### - [x] #8 螢幕旋轉或切回前台會覆蓋未儲存的編輯與轉換內容
 
-* **影響檔案**：[EditorActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/editor/EditorActivity.kt)、[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt)、[DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt)、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt)
+* **影響檔案**：`EditorActivity.kt`、[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt)、`DetailActivity.kt`、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt)
 * **修復方式**：
   * `EditorViewModel` 加上 `isInitialized` 防護（`setNewInfoIfNeeded`／`findNoteInfoIfNeeded`），旋轉螢幕不再覆蓋編輯中內容。
   * `DetailActivity` 改為初次載入 `loadNoteInfoIfNeeded(noteId)`，並透過 `editorLauncher` 在編輯頁回傳 `RESULT_OK` 時呼叫 `refreshNoteInfo(noteId)` 僅刷新基本資訊，不覆寫未送出的轉換／取樣輸入。
@@ -84,7 +84,7 @@
 
 ### - [x] #9 `DetailActivity` 原文輸入框鍵盤型別誤設為 `KeyboardType.Decimal`
 
-* **影響檔案**：[DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt)
+* **影響檔案**：`DetailActivity.kt`（現由 [NoteDetailPane.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/NoteDetailPane.kt) 承接）
 * **修復方式**：已改為 `KeyboardType.Text`。
 
 ---
@@ -122,13 +122,13 @@
 ### - [x] #14 無障礙描述、深色模式配色與多語系字串抽離
 
 * **修復方式**：
-  * [TitleFuncButtons.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/component/TitleFuncButtons.kt) 已將寫死的 `contentDescription = "Return Icon"` 改為 `null`（避免覆蓋右側文字標籤）。
-  * [ContentTextCard.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/component/ContentTextCard.kt)、[TableDivider.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/component/TableDivider.kt)、[NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、[DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt) 已將硬編碼 `Color.Gray`／`Color.LightGray` 改用 `MaterialTheme.colorScheme.onSurfaceVariant`／`outlineVariant`。
+  * `TitleFuncButtons.kt` 已將寫死的 `contentDescription = "Return Icon"` 改為 `null`（避免覆蓋右側文字標籤；後續於單一 Activity 重構中由 Material 3 `TopAppBar` 取代）。
+  * [ContentTextCard.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/component/ContentTextCard.kt)、`TableDivider.kt`、[NoteListScreen.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/NoteListScreen.kt)、`DetailActivity.kt` 已將硬編碼 `Color.Gray`／`Color.LightGray` 改用 `MaterialTheme.colorScheme.onSurfaceVariant`／`outlineVariant`。
   * 已將全部 UI 與生物辨識文案（非 `@Preview` 範例資料）抽離至 [strings.xml](../app/src/main/res/values/strings.xml)，並同步修正 [MainBottomNavigationItem.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainBottomNavigationItem.kt) 註解目標警告與移除 [HashTools.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/tools/HashTools.kt) 無效 `.apply`。
 
 ---
 
 ### - [x] #15 ViewModel 依賴介面化與未使用程式碼清理
 
-* **影響檔案**：[RepositoryProviderModule.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/di/RepositoryProviderModule.kt)、[MainViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/MainViewModel.kt)、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt)、[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt)、[MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt)、[DetailActivity.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/detail/DetailActivity.kt)
+* **影響檔案**：[RepositoryProviderModule.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/di/RepositoryProviderModule.kt)、[MainViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/main/MainViewModel.kt)、[DetailViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/detail/DetailViewModel.kt)、[EditorViewModel.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/viewmodel/editor/EditorViewModel.kt)、[MainRoute.kt](../app/src/main/java/com/itl/kglab/noteEncryptorManager/ui/screen/main/route/MainRoute.kt)、`DetailActivity.kt`
 * **修復方式**：已改用 Hilt `@Binds` 綁定 `MainRepositoryInterface` 供三個 ViewModel 注入，清理 `MainViewModel` 未使用的 `clearPreviousPreferences()` 包裝方法、`BackTextButton` 與已棄用的 `LocalClipboardManager` 匯入，並新增 [UiStateAndRegexUnitTest.kt](../app/src/test/java/com/itl/kglab/noteEncryptorManager/UiStateAndRegexUnitTest.kt)。

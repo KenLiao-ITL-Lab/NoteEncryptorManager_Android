@@ -63,10 +63,10 @@
 
 目前測試目錄與現有測試檔案：
 * **單元測試**（`app/src/test/java/com/itl/kglab/noteEncryptorManager/`）：
-  * [UiStateAndRegexUnitTest.kt](../app/src/test/java/com/itl/kglab/noteEncryptorManager/UiStateAndRegexUnitTest.kt)：驗證 `EditorViewState` 狀態保存、`SettingInputRegex` 數字位數檢核、`DetailScreenUiState` 預設狀態，以及 `ScreenState.isBiometricEffective` 衍生條件。
+  * [UiStateAndRegexUnitTest.kt](../app/src/test/java/com/itl/kglab/noteEncryptorManager/UiStateAndRegexUnitTest.kt)：驗證 `EditorViewState` 狀態保存、`SettingInputRegex` 數字位數檢核、`DetailScreenUiState` 預設狀態、`ScreenState.isBiometricEffective` 衍生條件、`AdaptiveLayoutConfig` v2.0 斷點策略、主導覽順序、演算法預設回退，以及 `DetailSelectionState` 密語鎖定／自動重鎖狀態機。
   * [ExampleUnitTest.kt](../app/src/test/java/com/itl/kglab/noteEncryptorManager/ExampleUnitTest.kt)：範本單元測試。
 * **儀器測試**（`app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/`）：
-  * [AppUiFlowInstrumentedTest.kt](../app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/AppUiFlowInstrumentedTest.kt)：涵蓋底部導覽選中狀態、訊息轉換與清除、筆記清單未開啟身份辨識提示條點擊跳轉，以及完整的新增筆記、詳細頁檢視、空取樣欄位轉換、取樣運算與編輯保留原始時間流程。
+  * [AppUiFlowInstrumentedTest.kt](../app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/AppUiFlowInstrumentedTest.kt)：驗證單一 Activity 主導覽（「轉換」首頁 → 「筆記」分頁）、演算法徽章顯示、轉換複製清除、頂部未開啟身份辨識 Banner 點擊直開設定，以及完整「轉換 → 另存為筆記 → 三段式詳細頁取樣 → 編輯保留原始時間」流程。
   * [ExampleInstrumentedTest.kt](../app/src/androidTest/java/com/itl/kglab/noteEncryptorManager/ExampleInstrumentedTest.kt)：範本儀器測試。
 
 後續建議持續針對以下核心邏輯補充 JUnit 單元測試：

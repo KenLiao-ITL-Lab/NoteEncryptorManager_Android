@@ -3,7 +3,7 @@
 ## Project Overview
 
 - **App / Package**: `com.itl.kglab.noteEncryptorManager` (`NoteEncryptorManager`)
-- **Tech Stack**: Kotlin (`2.2.10`), Jetpack Compose + Material 3, Android Gradle Plugin (`9.5.2`), KSP, Hilt, Room (`exportSchema = true`), DataStore, BiometricPrompt, Kotlinx Serialization
+- **Tech Stack**: Kotlin (`2.2.10`), Jetpack Compose + Material 3 + Material 3 Adaptive (`1.1.0`) / Navigation Suite, Android Gradle Plugin (`9.5.2`), KSP, Hilt, Room (`exportSchema = true`), DataStore, BiometricPrompt, Kotlinx Serialization
 - **SDK & Toolchain**: `minSdk = 29`, `compileSdk = 37`, `targetSdk = 37`, Java `17`, `kotlin.code.style=official`
 - **Version Catalog**: [gradle/libs.versions.toml](gradle/libs.versions.toml)
 - **Project Docs**: [docs/01_README.md](docs/01_README.md)
@@ -19,8 +19,8 @@ All main source code lives under `app/src/main/java/com/itl/kglab/noteEncryptorM
 - `manager/`: `BiometricPromptManager` (biometric authentication wrapper).
 - `repository/`: `MainRepositoryInterface` & `MainRepository`.
 - `tools/`: `CryptographicUtility` (AndroidKeyStore AES/CBC/PKCS7), `HashTools`, `SettingInfo`, `SettingInputRegex`.
-- `ui/`: Jetpack Compose UI — `screen/main/` (`MainActivity`, `NoteListScreen`, `ConverterScreen`, `SettingScreen`, bottom nav routes), `screen/detail/` (`DetailActivity`), `screen/editor/` (`EditorActivity`), reusable `component/`, `dialog/`, `theme/`, and `data/`.
-- `viewmodel/`: Screen ViewModels & UI states (`main/`, `detail/`, `editor/`).
+- `ui/`: Single-Activity Jetpack Compose UI — `adaptive/` (`AdaptiveLayoutConfig`), `screen/main/` (`MainActivity`, `ConverterScreen`, `NoteListScreen`, `SettingScreen`, `SettingModalDialog`, adaptive nav routes), `screen/detail/` (`NoteDetailPane`), `screen/editor/` (`NoteEditorScreen`, `NoteEditorModalDialog`), reusable `component/` (`ContentTextCard`, `DescInputItem`), `dialog/`, `theme/`, and `data/`.
+- `viewmodel/`: Screen ViewModels & UI states (`main/` including `DetailSelectionState`, `detail/`, `editor/`).
 
 ## Common Commands
 
